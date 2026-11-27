@@ -31,3 +31,11 @@ tsconfig.tsbuildinfo
 storage/identity-verification/
 
 .next-register-check/
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/

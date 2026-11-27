@@ -1,4 +1,3 @@
-
 import { test, expect } from '@playwright/test';
 
 test('TC01 - Homepage loads', async ({ page }) => {

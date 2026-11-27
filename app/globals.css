@@ -92,7 +92,8 @@
   --btn-secondary-border: #E4D5CC;
   --success: #2E9F6B;
   --danger: #B42318;}
-@theme {
+/* Theme aliases use standard CSS so they are recognized by CSS validators. */
+:root {
   --color-sidebar: var(--sidebar-bg);
   --color-sidebar-text: var(--sidebar-text);
   --color-sidebar-text-muted: var(--sidebar-text-muted);
@@ -823,25 +824,6 @@ a {
 }
 .site-header .header-cta:hover {
   box-shadow: 0 9px 20px rgba(161, 61, 63, 0.2);
-}
-:root[data-theme="dark"] .site-header {
-  background: rgba(33, 26, 27, 0.94);
-  color: #f7efec;
-  border-bottom-color: rgba(255, 255, 255, 0.12);
-}
-:root[data-theme="dark"] .site-header .brand,
-:root[data-theme="dark"] .site-header .site-nav a,
-:root[data-theme="dark"] .site-header .login-link {
-  color: #f7efec;
-}
-:root[data-theme="dark"] .site-header .site-nav {
-  border-color: #4d3b3d;
-  background: rgba(48, 33, 34, 0.8);
-}
-:root[data-theme="dark"] .site-header .site-nav a:hover,
-:root[data-theme="dark"] .site-header .site-nav a.is-active {
-  background: #4d3031;
-  color: #f4b0a5;
 }
 :root[data-theme="dark"] .site-footer {
   background: #211a1b;
