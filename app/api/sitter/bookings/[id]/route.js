@@ -1,33 +1,16 @@
-import { NextResponse } from "next/server";
 import { getCurrentSitter } from "../../../../../modules/sitter/sitter.service";
-import {
-  formatBooking,
-  getSitterBooking,
-  updateSitterBookingStatus,
-} from "../../../../../modules/bookings/booking.service";
-
-export async function GET(_, { params }) {
-  const sitter = await getCurrentSitter();
-  if (!sitter) return NextResponse.json({ message: "Sitter access is required." }, { status: 401 });
-
-  const booking = await getSitterBooking(sitter.sitter_id, (await params).id);
-  return booking
-    ? NextResponse.json({ booking: formatBooking(booking) })
-    : NextResponse.json({ message: "Booking not found." }, { status: 404 });
+import { formatBooking,getSitterBooking,updateSitterBookingStatus } from "../../../../../modules/bookings/booking.service";
+import { BookingError } from "../../../../../modules/bookings/booking-rules.mjs";
+import { endpoint,input,json } from "../../../../../modules/bookings/booking-http";
+async function sitter() {
+  const user=await getCurrentSitter();if(!user)throw new BookingError("Sitter access is required.",401);return user;
 }
-
-export async function PATCH(request, { params }) {
-  const sitter = await getCurrentSitter();
-  if (!sitter) return NextResponse.json({ message: "Sitter access is required." }, { status: 401 });
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "Invalid request." }, { status: 400 });
-  }
-
-  const result = await updateSitterBookingStatus(sitter.sitter_id, (await params).id, body.status);
-  if (result.error) return NextResponse.json({ message: result.error }, { status: result.status });
-  return NextResponse.json({ booking: result.booking });
-}
+export const GET=endpoint(async (_,context)=>{
+  const user=await sitter(),booking=await getSitterBooking(user.sitter_id,(await context.params).id);
+  if(!booking)throw new BookingError("Booking not found.",404);
+  return json({booking:formatBooking(booking)});
+});
+export const PATCH=endpoint(async (request,context)=>{
+  const user=await sitter(),body=await input(request);
+  return json(await updateSitterBookingStatus(user.sitter_id,(await context.params).id,body.status,body.reason??""));
+});

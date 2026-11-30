@@ -1,6 +1,6 @@
 
 import "./globals.css";
-import localFont from "next/font/local";
+import { Inter, Manrope, Playfair_Display } from "next/font/google";
 import { cookies } from "next/headers";
 import LayoutShell from "../components/shared/layout-shell";
 import { SESSION_COOKIE_NAME, getCachedSessionAccount } from "../modules/auth/auth.service";
@@ -9,19 +9,26 @@ import { SESSION_COOKIE_NAME, getCachedSessionAccount } from "../modules/auth/au
 // Remove this opt-out after verifying the segment passes validation without it.
 // See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
 
-const inter = localFont({
-  src: "./fonts/inter-latin.woff2",
+const inter = Inter({
+  subsets: ["latin"],
   display: "swap",
   variable: "--font-inter",
-  weight: "400 700",
+  weight: ["400", "500", "600", "700"],
 });
 
-const playfairDisplay = localFont({
-  src: "./fonts/playfair-display-latin-italic.woff2",
+const playfairDisplay = Playfair_Display({
+  subsets: ["latin"],
   display: "swap",
   variable: "--font-playfair-display",
   style: "italic",
   weight: "700",
+});
+
+const manrope = Manrope({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-manrope",
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const metadata = {
@@ -41,8 +48,8 @@ export default async function RootLayout({ children }) {
   const userRole = account?.role ?? null;
 
   return (
-    <html lang="en" data-scroll-behavior="smooth">
-      <body className={`${inter.variable} ${playfairDisplay.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <body className={`${inter.variable} ${playfairDisplay.variable} ${manrope.variable}`}>
         <LayoutShell
           isAuthenticated={isAuthenticated}
           userRole={userRole}

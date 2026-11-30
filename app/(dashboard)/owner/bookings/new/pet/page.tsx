@@ -1,69 +1,13 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import BookingSummary from "../components/booking-summary";
-import { useBooking } from "../components/booking-context";
-import {
-  type ApiPet,
-  getApiMessage,
-} from "../../../../../../lib/pet-api";
+import { BookingStepLink,useBooking } from "../components/booking-context";
 
 export default function SelectPetPage() {
-  const { draft, setDraft } = useBooking();
-
-  const [pets, setPets] = useState<ApiPet[]>([]);
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-
-  const selectedPet = draft.pet ?? "";
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadPets() {
-      try {
-        const response = await fetch("/api/pets");
-
-        if (!response.ok) {
-          throw new Error(await getApiMessage(response));
-        }
-
-        const data: ApiPet[] = await response.json();
-
-        if (!cancelled) {
-          setPets(data);
-          setError("");
-        }
-      } catch (reason) {
-        if (!cancelled) {
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : "Could not load your pets."
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    loadPets();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  function togglePet(petId: string) {
-    setDraft({
-      pet: selectedPet === petId ? null : petId,
-    });
-  }
-
+  const { draft,setDraft,pets,addPet } = useBooking();
+  function togglePet(id:string){setDraft({petIds:draft.petIds.includes(id)?draft.petIds.filter(item=>item!==id):[...draft.petIds,id]});}
   return (
     <div className="booking-content-grid">
       <section className="min-w-0">
@@ -71,35 +15,24 @@ export default function SelectPetPage() {
           Select your companion
         </h1>
 
-        <p className="mb-4 mt-1 text-[9px] text-[#7c7071]">
-          Choose the pet this booking is for.
+        <p className="mb-4 mt-1 text-sm text-[#7c7071]">
+          Choose one or more pets for this booking.
         </p>
 
-        {error ? (
-          <p role="alert" className="mb-4 text-sm text-red-600">
-            {error}
-          </p>
-        ) : null}
 
-        {isLoading ? (
-          <p className="text-sm text-[#7c7071]">
-            Loading your pets...
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {pets.map((pet) => {
-              const selected =
-                selectedPet === String(pet.pet_id);
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {pets.map((pet) => {
+              const petId = String(pet.pet_id);
+              const selected = pet.eligibility.eligible&&draft.petIds.includes(petId);
 
               return (
                 <button
                   key={pet.pet_id}
                   type="button"
-                  aria-pressed={selected}
-                  onClick={() =>
-                    togglePet(String(pet.pet_id))
-                  }
-                  className={`min-h-[150px] rounded-[11px] border bg-white p-3 text-center transition ${
+                  disabled={!pet.eligibility.eligible} aria-describedby={!pet.eligibility.eligible?"pet-reason-"+petId:undefined} aria-pressed={selected}
+                  onClick={() => togglePet(petId)}
+                  className={`disabled:bg-[#f4f4f4] disabled:border-[#dedede] disabled:text-[#737373] disabled:cursor-not-allowed min-h-37.5 rounded-[11px] border bg-white p-3 text-center transition ${
                     selected
                       ? "border-[#A13D3F] ring-1 ring-[#A13D3F]"
                       : "border-[#f0dfdd] hover:border-[#DCC0BF]"
@@ -107,7 +40,7 @@ export default function SelectPetPage() {
                 >
                   {pet.photo ? (
                     <img
-                      className="mx-auto h-14 w-14 rounded-full object-cover"
+                      className={(pet.eligibility.eligible?"":"grayscale ")+"mx-auto h-14 w-14 rounded-full object-cover"}
                       src={pet.photo}
                       alt={pet.pet_name}
                     />
@@ -121,12 +54,13 @@ export default function SelectPetPage() {
                     {pet.pet_name}
                   </strong>
 
-                  <span className="text-[8px] text-[#655a5b]">
-                    {pet.breed || pet.species || "Pet"}
+                  <span className="text-[10px] text-[#655a5b]">
+                    {pet.breed || pet.species || "Pet"}{pet.age!=null?" · "+pet.age+" years":""}
                   </span>
 
+                  {!pet.eligibility.eligible&&<p id={"pet-reason-"+petId} className="mt-2 text-[11px] leading-relaxed text-[#656565]">{pet.eligibility.reasonMessage}</p>}
                   {selected ? (
-                    <span className="mt-1 block text-[8px] font-semibold text-[#A13D3F]">
+                    <span className="mt-1 block text-[9px] font-semibold text-[#A13D3F]">
                       ✓ Selected
                     </span>
                   ) : null}
@@ -134,18 +68,16 @@ export default function SelectPetPage() {
               );
             })}
 
-            <Link
-              href="/owner/pets/add"
-              className="grid min-h-[150px] place-items-center rounded-[11px] border border-dashed border-[#e7b4ad] bg-white p-3 text-center text-[9px] text-[#A13D3F]"
+          {(
+            <button type="button" onClick={()=>void addPet()}
+              className="grid min-h-37.5 place-items-center rounded-[11px] border border-dashed border-[#e7b4ad] bg-white p-3 text-center text-sm text-[#A13D3F] transition hover:bg-[#fff8f7]"
             >
               + Add another pet
-            </Link>
-          </div>
-        )}
+            </button>
+          )}
+        </div>
 
-        {!isLoading &&
-          pets.length === 0 &&
-          !error && (
+        {pets.length === 0 && (
             <p className="mt-3 text-sm text-[#7c7071]">
               You haven&apos;t added any pets yet.
               Add a pet before continuing.
@@ -161,20 +93,18 @@ export default function SelectPetPage() {
           </Link>
 
           <div className="flex gap-3">
-            <Link
-              href="/owner/bookings/new"
+            <BookingStepLink
               className="rounded-lg border border-[#DCC0BF] px-3 py-2 text-sm text-[#A13D3F]"
             >
               ← Previous
-            </Link>
+            </BookingStepLink>
 
-            {selectedPet ? (
-              <Link
-                href="/owner/bookings/new/dates"
+            {draft.petIds.length ? (
+              <BookingStepLink step="dates"
                 className="rounded-lg bg-[#A13D3F] px-4 py-2 text-sm font-bold text-white"
               >
                 Next →
-              </Link>
+              </BookingStepLink>
             ) : (
               <span className="pointer-events-none rounded-lg bg-[#e8c9c6] px-4 py-2 text-sm text-white">
                 Select a pet
@@ -184,11 +114,7 @@ export default function SelectPetPage() {
         </div>
       </section>
 
-      <BookingSummary
-        service="Pet care"
-        price="Pending"
-        unit=""
-      />
+      <BookingSummary />
     </div>
   );
 }

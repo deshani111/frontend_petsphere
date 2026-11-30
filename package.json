@@ -1,12 +1,16 @@
-
 {
   "name": "petsphere-frontend",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
+    "predev": "prisma generate",
     "dev": "next dev",
     "prebuild": "prisma generate",
     "build": "next build",
+    "prestart": "prisma generate",
     "start": "next start",
     "lint": "eslint .",
     "db:seed-admin": "node --env-file=.env prisma/seed-admin.js",
@@ -15,7 +19,8 @@
     "db:seed-blogs": "node --env-file=.env prisma/seed-blog-posts.js",
     "db:verify-admin": "node --env-file=.env prisma/verify-admin.js",
     "postinstall": "prisma generate",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "db:seed-demo-sitter": "node --env-file=.env prisma/seed-demo-sitter.js"
   },
   "dependencies": {
     "@getbrevo/brevo": "^6.0.2",
@@ -36,6 +41,7 @@
     "ws": "^8.22.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/leaflet": "^1.9.22",
     "@types/node": "26.1.2",

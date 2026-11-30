@@ -14,17 +14,9 @@ export default async function OwnerLayoutShell({ children }: { children: ReactNo
     : null;
   const userName = `${user?.first_name || "Pet"} ${user?.last_name || "Owner"}`.trim();
 
-  return <OwnerDashboardFrame userName={userName}>{children}</OwnerDashboardFrame>;
-}
-
-export function OwnerDashboardFrame({ children, userName, previewPath }: {
-  children: ReactNode;
-  userName: string;
-  previewPath?: string;
-}) {
   return (
-    <div className="flex min-h-screen bg-[#fff8f7]">
-      <OwnerSidebar previewPath={previewPath} />
+    <div className="flex min-h-screen flex-col bg-[#fff8f7] lg:flex-row">
+      <OwnerSidebar />
       <div className="min-w-0 flex-1">
         <DashboardHeader userName={userName} />
         {children}

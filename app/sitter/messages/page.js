@@ -1,6 +1,3 @@
-import { Suspense } from "react";
-import MessagingInbox from "../../../components/messaging/inbox";
-
-export default function MessagesPage() {
-  return <Suspense fallback={<p className="p-6 text-sm">Loading messages…</p>}><MessagingInbox role="sitter" /></Suspense>;
-}
+"use client";
+import { MessagesScreen } from "../../../components/messaging/messages-screen";
+export default function SitterMessages(){return <MessagesScreen role="sitter"/>;}

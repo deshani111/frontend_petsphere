@@ -1,10 +1,9 @@
+
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 import BookingSummary from "../components/booking-summary";
-import { useBooking } from "../components/booking-context";
+import { BookingStepLink,useBooking } from "../components/booking-context";
 
 const fields = [
   {
@@ -25,41 +24,12 @@ const fields = [
     title: "Emergency Contact Info",
     hint: "Who should we call if you're unreachable? Include veterinarian details.",
   },
-];
+] as const;
 
 export default function BookingInstructionsPage() {
-  const { draft, setDraft } = useBooking();
-  const notes = draft.notes;
-  const router = useRouter();
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const { draft, setDraft,pets,price,quoting,submit,submitting } = useBooking();
 
-  async function requestBooking() {
-    if (submitting) return;
-    if (!draft.service || !draft.pet || !/^\d+$/.test(draft.pet) || !draft.startDate) {
-      setError("Select a pet and booking dates before confirming.");
-      return;
-    }
-    const dateOnly = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-    setSubmitting(true);
-    setError("");
-    try {
-      const response = await fetch("/api/bookings", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          service: draft.service, petId: draft.pet, startDate: dateOnly(draft.startDate),
-          endDate: draft.endDate ? dateOnly(draft.endDate) : null,
-          notes: fields.filter(({ id }) => notes[id]?.trim()).map(({ id, title }) => title + ": " + notes[id].trim()).join("\n\n"),
-        }),
-      });
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !data?.bookingId) throw new Error(data?.message || "Could not request the booking.");
-      router.push("/owner/bookings/requested?bookingId=" + encodeURIComponent(data.bookingId));
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not request the booking.");
-      setSubmitting(false);
-    }
-  }
+  const notes = draft.notes ?? {};
 
   return (
     <div className="booking-content-grid">
@@ -77,7 +47,7 @@ export default function BookingInstructionsPage() {
           {fields.map((field) => (
             <label
               key={field.id}
-              className="block rounded-[10px] border border-[#ead1cf] p-4 sm:p-5 transition focus-within:border-[#A13D3F] focus-within:ring-1 focus-within:ring-[#f5d8d5]"
+              className="block rounded-[10px] border border-[#ead1cf] p-4 transition focus-within:border-[#A13D3F] focus-within:ring-1 focus-within:ring-[#f5d8d5] sm:p-5"
             >
               <span className="flex items-center gap-2 text-[13px] font-bold text-[#413637]">
                 <i className="text-[15px] not-italic text-[#A13D3F]">
@@ -104,38 +74,36 @@ export default function BookingInstructionsPage() {
           ))}
         </div>
 
-        {error && <p role="alert" className="mt-4 text-sm text-[#a13737]">{error}</p>}
+        {pets.filter(p=>draft.petIds.includes(String(p.pet_id))).map(pet=><fieldset key={pet.pet_id} className="mt-4 rounded-xl border border-[#ead1cf] p-4">
+          <legend className="px-1 text-sm font-semibold">{pet.pet_name}&apos;s instructions (optional)</legend>
+          {fields.map(field=><label key={field.id} className="mt-2 block text-xs">{field.title}<textarea rows={2} maxLength={2000} value={draft.petNotes[pet.pet_id]?.[field.id]??""} className="mt-1 w-full rounded-lg border border-[#ead1cf] p-2 text-sm" onChange={event=>setDraft({petNotes:{...draft.petNotes,[pet.pet_id]:{...draft.petNotes[pet.pet_id],[field.id]:event.target.value}}})}/></label>)}
+        </fieldset>)}
 
         <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
           <Link
             href="/owner/bookings"
-            className="text-[13px] text-[#A13D3F]"
+            className="text-[13px] text-[#A13D3F] transition hover:underline"
           >
             Cancel
           </Link>
 
           <div className="flex gap-3">
-            <Link
-              href="/owner/bookings/new/dates"
-              className="rounded-[7px] border border-[#DCC0BF] px-4 py-2.5 text-[13px] text-[#A13D3F]"
+            <BookingStepLink step="dates"
+              className="rounded-[7px] border border-[#DCC0BF] px-4 py-2.5 text-[13px] text-[#A13D3F] transition hover:bg-[#fff4f2]"
             >
               ← Previous
-            </Link>
+            </BookingStepLink>
 
-            <button type="button" onClick={() => void requestBooking()} disabled={submitting}
-              className="rounded-[7px] bg-[#A13D3F] px-4 py-2.5 text-[13px] text-white shadow-[0_5px_10px_rgba(161,61,63,.17)]"
+            <button type="button" disabled={submitting||quoting||!price} onClick={()=>void submit()}
+              className="rounded-[7px] bg-[#A13D3F] px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_5px_10px_rgba(161,61,63,.17)] transition hover:bg-[#8f3539]"
             >
-              {submitting ? "Requesting…" : "Confirm Booking"}
+              {submitting?"Requesting…":"Confirm Booking"}
             </button>
           </div>
         </div>
       </section>
 
-      <BookingSummary
-        service="Boarding"
-        price="8,500.00"
-        unit="/ night"
-      />
+      <BookingSummary />
     </div>
   );
 }

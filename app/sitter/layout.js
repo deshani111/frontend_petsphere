@@ -1,32 +1,54 @@
+"use client";
+
+import Link from "next/link";
+import { BookingNotifications } from "../../components/bookings/booking-notifications";
+import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import Sidebar from "./Sidebar";
-import { Bell, ChevronDown } from "lucide-react";
 import styles from "./page.module.css";
 
-// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
-// Remove this opt-out after verifying the segment passes validation without it.
-// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+function initials(name) {
+  return String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase() || "PS";
+}
 
 export default function SitterLayout({ children }) {
-  return (
-    <div className={styles.shell}>
-      <Sidebar />
+  const [profile, setProfile] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
 
-      <div className={styles.main}>
-        <header className={styles.header}>
-          <button className={styles.notification} aria-label="Notifications">
-            <Bell size={17} strokeWidth={1.7} />
-            <span />
-          </button>
+  useEffect(() => {
+    fetch("/api/sitter/profile", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((body) => setProfile(body?.profile || body?.data || null))
+      .catch(() => {});
 
-          <div className={styles.user}>
-            <div className={styles.avatar}>SJ</div>
-            <span>Sarah Jenkins</span>
-            <ChevronDown size={13} />
-          </div>
-        </header>
+  }, []);
 
-        <main>{children}</main>
-      </div>
-    </div>
-  );
+  useEffect(() => {
+    const closeOnOutsideClick = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) setMenuOpen(false);
+    };
+    const closeOnEscape = (event) => { if (event.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => { document.removeEventListener("mousedown", closeOnOutsideClick); document.removeEventListener("keydown", closeOnEscape); };
+  }, []);
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.assign("/");
+  }
+
+  const name = profile?.fullName || "Your account";
+  return <div className={styles.shell}><Sidebar /><div className={styles.main}><header className={styles.header}>
+    <BookingNotifications role="sitter" />
+    <div className={styles.accountMenu} ref={menuRef}><button className={styles.user} type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-haspopup="menu"><span className={styles.avatar}>{profile?.profileImage ? <img src={profile.profileImage} alt="" /> : initials(name)}</span><span>{name}</span><ChevronDown size={15} aria-hidden="true" /></button>{menuOpen && <div className={styles.accountDropdown} role="menu"><Link href="/sitter/Profile" role="menuitem" onClick={() => setMenuOpen(false)}><UserRound size={15} />View profile</Link><Link href="/sitter/Profile/edit" role="menuitem" onClick={() => setMenuOpen(false)}><Settings size={15} />Account settings</Link><button type="button" role="menuitem" onClick={logout}><LogOut size={15} />Log out</button></div>}</div>
+  </header><main>{children}</main></div></div>;
 }

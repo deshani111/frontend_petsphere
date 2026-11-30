@@ -1,6 +1,9 @@
 ﻿"use client";
 
 import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import { type ApiPet, getApiMessage } from "../../../../lib/pet-api";
+import { parsePetNotes } from "../../../../lib/pet-notes";
 import {
   Activity,
   ArrowLeft,
@@ -12,9 +15,7 @@ import {
   ShieldCheck,
   Weight,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { type ApiPet, getApiMessage } from "../../../../lib/pet-api";
-import { parsePetNotes } from "../../../../lib/pet-notes";
+import { SkeletonPage } from "../../../../components/shared/skeleton";
 
 type Params = {
   params: Promise<{ id: string }>;
@@ -93,7 +94,7 @@ export default function PetProfilePage({ params }: Params) {
   }, [params]);
 
   if (isLoading) {
-    return <OwnerShell><div className="mx-auto max-w-6xl rounded-2xl border border-[#f0dddd] bg-white p-8 text-sm text-[#806e70]">Loading pet profileâ€¦</div></OwnerShell>;
+    return <OwnerShell><SkeletonPage variant="cards" /></OwnerShell>;
   }
   if (error || !pet) {
     return (
@@ -109,11 +110,11 @@ export default function PetProfilePage({ params }: Params) {
   const notes = parsePetNotes(pet.medical_notes);
   const gender = pet.gender ? pet.gender.charAt(0).toUpperCase() + pet.gender.slice(1).toLowerCase() : "";
   const age = pet.age == null ? "" : `${pet.age} ${pet.age === 1 ? "year" : "years"} old`;
-  const subtitle = [age, pet.breed, gender].filter(Boolean).join(" Â· ");
+  const subtitle = [age, pet.breed, gender].filter(Boolean).join(" · ");
   const sterilizationStatus = notes.sterilized === "yes"
-    ? "Yes â€” Neutered / spayed"
+    ? "Yes — Neutered / spayed"
     : notes.sterilized === "no"
-      ? "No â€” Not sterilized"
+      ? "No — Not sterilized"
       : notes.sterilized
         ? "Unknown"
         : "Not provided";
@@ -125,7 +126,7 @@ export default function PetProfilePage({ params }: Params) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-2 text-xs text-[#947e80]">
-              <Link href="/owner/pets" className="hover:text-[#a63c42]">My Pets</Link><span aria-hidden="true">â€º</span><span className="text-[#544244]">{pet.pet_name}</span>
+              <Link href="/owner/pets" className="hover:text-[#a63c42]">My Pets</Link><span aria-hidden="true">›</span><span className="text-[#544244]">{pet.pet_name}</span>
             </nav>
             <h1 className="text-2xl font-bold tracking-tight text-[#392e30] sm:text-[28px]">Pet Profile</h1>
           </div>
@@ -134,7 +135,7 @@ export default function PetProfilePage({ params }: Params) {
 
         <Card className="p-4 sm:p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="size-20 shrink-0 overflow-hidden rounded-2xl border border-[#f0dddd] bg-[#fff4f3] sm:size-[88px]">
+            <div className="size-20 shrink-0 overflow-hidden rounded-2xl border border-[#f0dddd] bg-[#fff4f3] sm:size-22">
               {pet.photo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={pet.photo} alt={`${pet.pet_name}`} className="size-full object-cover" />
@@ -158,11 +159,11 @@ export default function PetProfilePage({ params }: Params) {
         <div className="grid gap-4 sm:grid-cols-2">
           <Card className="flex items-center gap-4 p-4 sm:p-5">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#fff0ef] text-[#b34b50]"><Weight size={20} /></span>
-            <div><p className="text-xs font-medium uppercase tracking-[0.1em] text-[#927e80]">Weight</p><p className="mt-0.5 text-xl font-bold text-[#392e30]">{pet.weight_kg ? `${pet.weight_kg} kg` : "Not provided"}</p></div>
+            <div><p className="text-xs font-medium uppercase tracking-widest text-[#927e80]">Weight</p><p className="mt-0.5 text-xl font-bold text-[#392e30]">{pet.weight_kg ? `${pet.weight_kg} kg` : "Not provided"}</p></div>
           </Card>
           <Card className="flex items-center gap-4 p-4 sm:p-5">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#fff6e9] text-[#aa743b]"><Activity size={20} /></span>
-            <div><p className="text-xs font-medium uppercase tracking-[0.1em] text-[#927e80]">Last dental / vaccination date</p><p className="mt-0.5 text-base font-semibold text-[#392e30]">{notes.lastDentalVaccination || "Not recorded"}</p></div>
+            <div><p className="text-xs font-medium uppercase tracking-widest text-[#927e80]">Last dental / vaccination date</p><p className="mt-0.5 text-base font-semibold text-[#392e30]">{notes.lastDentalVaccination || "Not recorded"}</p></div>
           </Card>
         </div>
 
@@ -216,4 +217,3 @@ export default function PetProfilePage({ params }: Params) {
     </OwnerShell>
   );
 }
-
