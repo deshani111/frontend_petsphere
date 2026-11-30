@@ -1,5 +1,6 @@
 import { mkdir, readdir, rm, writeFile } from "fs/promises";
 import path from "path";
+import { hasExpectedFileSignature } from "../../../lib/file-security";
 
 const ALLOWED_IMAGE_TYPES = new Map([
   ["image/jpeg", "jpg"],
@@ -19,6 +20,11 @@ export async function saveProfileImage({ sitterId, file }) {
     throw new Error("Profile image must be less than 5MB.");
   }
 
+  const buffer = Buffer.from(await file.arrayBuffer());
+  if (!hasExpectedFileSignature(file.type, buffer)) {
+    throw new Error("The uploaded profile image content is invalid.");
+  }
+
   const directory = path.join(process.cwd(), "public", "uploads", "sitters");
   await mkdir(directory, { recursive: true });
 
@@ -32,7 +38,7 @@ export async function saveProfileImage({ sitterId, file }) {
 
   await writeFile(
     path.join(directory, `${prefix}${extension}`),
-    Buffer.from(await file.arrayBuffer())
+    buffer
   );
 
   return `/uploads/sitters/${prefix}${extension}`;

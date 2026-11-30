@@ -42,7 +42,12 @@ function hashRateLimitValue(value) {
 }
 
 function validPassword(password) {
-  return typeof password === "string" && password.length >= 8;
+  return typeof password === "string"
+    && password.length >= 8
+    && password.length <= 16
+    && /[A-Z]/.test(password)
+    && /[a-z]/.test(password)
+    && /[^A-Za-z0-9\s]/.test(password);
 }
 
 export async function shouldThrottlePasswordReset({ email, ipAddress }) {

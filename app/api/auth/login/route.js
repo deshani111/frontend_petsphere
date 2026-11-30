@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasSafeOrigin } from "../../../../lib/request-security";
 import {
   AuthenticationError,
   EmailVerificationRequiredError,
@@ -26,6 +27,10 @@ function getSafeNextPath(next) {
 }
 
 export async function POST(request) {
+  if (!hasSafeOrigin(request)) {
+    return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
+  }
+
   let body;
 
   try {

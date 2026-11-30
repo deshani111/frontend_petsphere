@@ -23,7 +23,7 @@ export async function POST(request) {
   } catch (error) {
     if (error instanceof PasswordResetError) {
       const message = error.code === "INVALID_PASSWORD"
-        ? "Password must be at least 8 characters long."
+        ? "Password must be 8-16 characters and include uppercase, lowercase, and special characters."
         : error.code === "PASSWORD_MISMATCH"
           ? "Passwords do not match."
           : INVALID_LINK_MESSAGE;

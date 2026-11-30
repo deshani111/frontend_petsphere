@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { NextResponse } from "next/server";
 import { getCurrentOwnerId } from "../../../../lib/session";
+import { hasExpectedFileSignature } from "../../../../lib/file-security";
 
 export const runtime = "nodejs";
 
@@ -44,11 +45,19 @@ export async function POST(request: Request) {
       );
     }
 
+    const buffer = Buffer.from(await file.arrayBuffer());
+    if (!hasExpectedFileSignature(file.type, buffer)) {
+      return NextResponse.json(
+        { message: "The file content does not match a supported image or PDF." },
+        { status: 400 }
+      );
+    }
+
     const uploadDirectory = path.join(process.cwd(), "public", "uploads", "pets");
     await mkdir(uploadDirectory, { recursive: true });
 
     const fileName = `${ownerId}-${randomUUID()}${extension}`;
-    await writeFile(path.join(uploadDirectory, fileName), Buffer.from(await file.arrayBuffer()));
+    await writeFile(path.join(uploadDirectory, fileName), buffer);
 
     return NextResponse.json({ url: `/uploads/pets/${fileName}` }, { status: 201 });
   } catch (error) {

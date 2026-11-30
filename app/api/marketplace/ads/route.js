@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { NextResponse } from "next/server";
+import { hasExpectedFileSignature } from "../../../../lib/file-security";
 import { getCurrentMarketplaceSeller } from "../../../../lib/session";
 import {
   createListing,
@@ -45,13 +46,17 @@ export async function POST(request) {
       const extension = IMAGE_TYPES.get(photo.type);
       if (!extension) return NextResponse.json({ message: "Photos must be JPG, PNG, or WebP." }, { status: 400 });
       if (photo.size > MAX_IMAGE_SIZE) return NextResponse.json({ message: "Each photo must be smaller than 5MB." }, { status: 400 });
+      const photoBuffer = Buffer.from(await photo.arrayBuffer());
+      if (!hasExpectedFileSignature(photo.type, photoBuffer)) {
+        return NextResponse.json({ message: "The photo content is not a valid JPG, PNG, or WebP image." }, { status: 400 });
+      }
       const uploadDirectory = path.join(process.cwd(), "public", "uploads", "marketplace");
       await mkdir(uploadDirectory, { recursive: true });
       const sellerId = seller.ownerId ?? seller.sitterId;
       const fileName = `${sellerId}-${randomUUID()}${extension}`;
       const savedPath = path.join(uploadDirectory, fileName);
       savedPaths.push(savedPath);
-      await writeFile(savedPath, Buffer.from(await photo.arrayBuffer()));
+      await writeFile(savedPath, photoBuffer);
       const url = `/uploads/marketplace/${fileName}`;
       photoUrls.push({ url, sortOrder: index });
     }

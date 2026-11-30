@@ -1,7 +1,21 @@
 import { NextResponse } from "next/server";
+import { prisma } from "../../../../lib/prisma";
+import { getCurrentSession } from "../../../../lib/session";
 import { SESSION_COOKIE_NAME } from "../../../../modules/auth/auth.service";
 
 export async function POST(request) {
+  const session = await getCurrentSession();
+  if (session) {
+    try {
+      await prisma.users.update({
+        where: { user_id: BigInt(session.sub) },
+        data: { session_version: { increment: 1 } },
+      });
+    } catch (error) {
+      console.error("Could not invalidate the session server-side:", error);
+    }
+  }
+
   const response = NextResponse.redirect(new URL("/", request.url), 303);
 
   response.cookies.set({

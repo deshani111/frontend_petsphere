@@ -21,7 +21,7 @@ export async function GET(request, { params }) {
     if (!admin && !author) return NextResponse.json({ message: "Ad not found." }, { status: 404 });
   }
 
-  return NextResponse.json(serializeListingDetail(ad, !editMode));
+  return NextResponse.json(serializeListingDetail(ad, false));
 }
 
 export async function PUT(request, { params }) {
