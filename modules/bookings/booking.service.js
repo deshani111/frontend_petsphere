@@ -78,7 +78,7 @@ export async function listOwnerBookings(ownerId) {
   });
 }
 
-export async function createOwnerBooking(ownerId, input) {
+export async function createOwnerBooking(ownerId, input, idempotencyKey) {
   const service = typeof input.service === "string" ? input.service.toLowerCase() : "";
   const petId = parseId(input.petId);
   const startDate = parseDate(input.startDate);
@@ -117,21 +117,65 @@ export async function createOwnerBooking(ownerId, input) {
     ? Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / 86_400_000))
     : 1;
 
-  const booking = await prisma.booking.create({
-    data: {
-      owner_id: ownerId,
-      pet_id: petId,
-      service_type_id: serviceType.service_type_id,
-      start_date: startDate,
-      end_date: endDate,
-      notes: notes || null,
-      status: "pending",
-      total_amount: PRICES[service] * (service === "boarding" ? days : 1),
+  const existingKey = await prisma.bookingIdempotencyKey.findUnique({
+    where: {
+      ownerId_scope_key: {
+        ownerId,
+        scope: "booking.create",
+        key: idempotencyKey,
+      },
     },
-    select: { booking_id: true },
+    select: { bookingId: true, expiresAt: true },
   });
+  if (existingKey && existingKey.expiresAt > new Date()) {
+    return { bookingId: existingKey.bookingId.toString() };
+  }
 
-  return { bookingId: booking.booking_id.toString() };
+  try {
+    const bookingId = await prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.create({
+        data: {
+          owner_id: ownerId,
+          pet_id: petId,
+          service_type_id: serviceType.service_type_id,
+          start_date: startDate,
+          end_date: endDate,
+          notes: notes || null,
+          status: "pending",
+          total_amount: PRICES[service] * (service === "boarding" ? days : 1),
+        },
+        select: { booking_id: true },
+      });
+
+      await tx.bookingIdempotencyKey.create({
+        data: {
+          ownerId,
+          scope: "booking.create",
+          key: idempotencyKey,
+          bookingId: booking.booking_id,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        },
+      });
+      return booking.booking_id;
+    });
+
+    return { bookingId: bookingId.toString() };
+  } catch (error) {
+    if (error?.code === "P2002") {
+      const replay = await prisma.bookingIdempotencyKey.findUnique({
+        where: {
+          ownerId_scope_key: {
+            ownerId,
+            scope: "booking.create",
+            key: idempotencyKey,
+          },
+        },
+        select: { bookingId: true },
+      });
+      if (replay) return { bookingId: replay.bookingId.toString() };
+    }
+    throw error;
+  }
 }
 
 export async function listSitterBookings(sitterId, where = {}) {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { blogCategories, getClientPosts, savePost } from "../../../../lib/blog-data";
+import { blogCategories, getClientPosts } from "../../../../lib/blog-data";
 import styles from "./page.module.css";
 
 const DRAFT_KEY = "petsphere-blog-draft";
@@ -197,7 +197,7 @@ export default function CreateBlogPage() {
     return !first;
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!validate()) return;
     setIsSaving(true);
     setSaveError("");
@@ -205,12 +205,15 @@ export default function CreateBlogPage() {
       const baseSlug = data.slug || makeSlug(data.title) || `draft-${Date.now()}`;
       const slugTaken = posts.some((post) => post.slug === baseSlug && post.slug !== editSlug);
       const slug = slugTaken ? `${baseSlug}-${Date.now()}` : baseSlug;
-      const post = makePost({ ...data, slug }, "published");
-      savePost(post);
+      const post = makePost({ ...data, slug }, "pending");
+      const content = post.content.map((block) => block.type === "list" ? block.items.map((item) => `• ${item}`).join("\n") : block.text).filter(Boolean).join("\n\n");
+      const response = await fetch("/api/blogs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: post.title, content, category: post.category, image: post.image, imageAlt: post.imageAlt, imageCaption: post.imageCaption, excerpt: post.excerpt, tags: post.tags, primaryTag: post.tags[0] || "" }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || "Could not submit this post.");
       window.localStorage.removeItem(DRAFT_KEY);
       setDirty(false);
-      setStatusMessage("Post published.");
-      setPublishedPost(post);
+      setStatusMessage("Post submitted for admin approval.");
+      setPublishedPost(null);
     } catch (error) {
       console.error("Could not save blog post.", error);
       setSaveError("Could not save this post. Please try again.");
@@ -293,7 +296,7 @@ export default function CreateBlogPage() {
           <div className={styles.publishCard}>
             <p className={styles.savedText} role="status" aria-live="polite">{statusMessage}</p>
             {publishedPost && <p className={styles.successMessage} role="status" aria-live="polite">Your post is live. <Link href={`/blog/${publishedPost.slug}`}>View post</Link></p>}
-            <button className={styles.publishButton} type="button" onClick={handleSave} disabled={isSaving}>{isSaving ? "Publishing..." : "Publish"}</button>
+            <button className={styles.publishButton} type="button" onClick={handleSave} disabled={isSaving}>{isSaving ? "Submitting..." : "Submit for approval"}</button>
           </div>
         </aside>
       </div>

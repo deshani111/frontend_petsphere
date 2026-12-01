@@ -118,6 +118,17 @@ export default function AdminBlogsPage() {
     }
   };
 
+  const moderate = async (article, status) => {
+    try {
+      const response = await fetch(`/api/admin/blogs/${article.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || "Blog moderation could not be saved.");
+      setBlogs((current) => current.map((item) => item.id === article.id ? payload.blog : item));
+    } catch (moderationError) {
+      alert(moderationError.message || "Blog moderation could not be saved.");
+    }
+  };
+
   return (
     <section className={styles.page}>
       <header className={styles.header}>
@@ -175,6 +186,7 @@ export default function AdminBlogsPage() {
                   <td>{article.date || "—"}</td>
                   <td>
                     <div className={styles.actions}>
+                      {article.status === "pending" && <><button className={styles.approve} type="button" onClick={() => moderate(article, "approved")}>Approve</button><button className={styles.reject} type="button" onClick={() => moderate(article, "rejected")}>Reject</button></>}
                       <Link href={`/admin/blogs/new?blogId=${article.id}`} aria-label={`Edit ${article.title}`} title="Edit article"><Icon name="edit" /></Link>
                       <button type="button" aria-label={`Delete ${article.title}`} title="Delete article" onClick={() => handleDelete(article)}><Icon name="delete" /></button>
                     </div>

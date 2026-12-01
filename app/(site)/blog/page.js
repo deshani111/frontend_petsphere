@@ -10,6 +10,7 @@ export default function BlogPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [visibleCount, setVisibleCount] = useState(6);
   const [userRole, setUserRole] = useState(null);
+  const [communityPosts, setCommunityPosts] = useState([]);
   const posts = useSyncExternalStore(subscribeToBlogPosts, getClientPosts, () => blogPosts);
 
   useEffect(() => {
@@ -29,10 +30,27 @@ export default function BlogPage() {
     };
   }, []);
 
-  const featuredPost = posts.find((post) => post.featured) || posts[0];
-  const filteredPosts = useMemo(() => posts.filter((post) => {
+  useEffect(() => {
+    fetch("/api/blogs", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : { blogs: [] })
+      .then((payload) => setCommunityPosts((payload.blogs || []).map((blog) => ({
+        ...blog,
+        slug: `community-${blog.id}`,
+        subtitle: blog.excerpt,
+        imageAlt: blog.imageAlt || blog.title,
+        imageCaption: blog.imageCaption || "",
+        author: { name: blog.author, avatar: blog.author.split(/\s+/).map((name) => name[0]).join("").slice(0, 2).toUpperCase() },
+        readTime: blog.readTimeLabel,
+        featured: false,
+      }))));
+  }, []);
+
+  const allPosts = [...communityPosts, ...posts];
+
+  const featuredPost = allPosts.find((post) => post.featured) || allPosts[0];
+  const filteredPosts = useMemo(() => allPosts.filter((post) => {
     return activeCategory === "All" || post.category === activeCategory;
-  }), [activeCategory, posts]);
+  }), [activeCategory, allPosts]);
   const visiblePosts = filteredPosts.slice(0, visibleCount);
 
   return (
@@ -46,21 +64,21 @@ export default function BlogPage() {
           {(userRole === "pet_owner" || userRole === "pet_sitter") && (
             <div className={styles.authorActions} aria-label="Blog author actions">
               <Link className={styles.primaryAction} href="/blog/create" prefetch={false}>Post a blog</Link>
-              <Link className={styles.secondaryAction} href="/admin/blogs">View my blogs</Link>
+              <Link className={styles.secondaryAction} href="/blog/my">View my blogs</Link>
             </div>
           )}
         </div>
       </section>
 
       <div className={styles.container}>
-        <section className={styles.featured} aria-labelledby="featured-title">
+        {featuredPost && <section className={styles.featured} aria-labelledby="featured-title">
           <Link className={styles.featuredImage} href={`/blog/${featuredPost.slug}`}><Image src={featuredPost.image} alt={featuredPost.imageAlt} fill priority sizes="(max-width: 800px) 100vw, 58vw" /></Link>
           <div className={styles.featuredContent}>
             <span className={styles.tag}>Featured story</span><h2 id="featured-title"><Link href={`/blog/${featuredPost.slug}`}>{featuredPost.title}</Link></h2><p>{featuredPost.excerpt}</p>
             <div className={styles.authorRow}><span className={styles.avatar}>{featuredPost.author.avatar}</span><span><strong>{featuredPost.author.name}</strong><small>{featuredPost.date} <i /> {featuredPost.readTime}</small></span></div>
             <Link className={styles.readLink} href={`/blog/${featuredPost.slug}`}>Read the story <span aria-hidden="true">→</span></Link>
           </div>
-        </section>
+        </section>}
 
         <section className={styles.postsSection} id="articles" aria-labelledby="latest-title">
           <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>Fresh from the journal</span><h2 id="latest-title">Latest stories</h2></div><span className={styles.resultCount} aria-live="polite">{filteredPosts.length} stories</span></div>
@@ -69,7 +87,7 @@ export default function BlogPage() {
           {visibleCount < filteredPosts.length && <button className={styles.loadMore} type="button" onClick={() => setVisibleCount((count) => count + 3)}>Load more stories <span aria-hidden="true">↓</span></button>}
         </section>
 
-        <section className={styles.popularSection} aria-labelledby="popular-title">        <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>Worth a read</span><h2 id="popular-title">Popular posts</h2></div></div><div className={styles.popularGrid}>{posts.slice(0, 3).map((post, index) => <Link className={styles.popularCard} href={`/blog/${post.slug}`} key={post.slug}><span>0{index + 1}</span><div><strong>{post.title}</strong><small>{post.category} <i /> {post.readTime}</small></div></Link>)}</div></section>
+        <section className={styles.popularSection} aria-labelledby="popular-title">        <div className={styles.sectionHeading}><div><span className={styles.sectionKicker}>Worth a read</span><h2 id="popular-title">Popular posts</h2></div></div><div className={styles.popularGrid}>{allPosts.slice(0, 3).map((post, index) => <Link className={styles.popularCard} href={`/blog/${post.slug}`} key={post.slug}><span>0{index + 1}</span><div><strong>{post.title}</strong><small>{post.category} <i /> {post.readTime}</small></div></Link>)}</div></section>
       </div>
     </main>
   );

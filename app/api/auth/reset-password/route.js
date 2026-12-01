@@ -1,11 +1,24 @@
 import { NextResponse } from "next/server";
 import { PasswordResetError, resetPassword } from "../../../../modules/auth/password-reset.service";
+import { consumeRateLimit, rateLimitExceeded } from "../../../../lib/security-rate-limit";
 
 export const runtime = "nodejs";
 
 const INVALID_LINK_MESSAGE = "This password reset link is invalid or has expired. Please request a new one.";
 
 export async function POST(request) {
+  const limit = await consumeRateLimit({
+    request,
+    scope: "auth.password-reset",
+    limit: 10,
+    windowSeconds: 15 * 60,
+  });
+  if (!limit.allowed) {
+    return rateLimitExceeded(
+      NextResponse.json({ message: "Too many password-reset attempts. Please try again later." }, { status: 429 }),
+      limit.retryAfterSeconds,
+    );
+  }
   let body;
   try {
     body = await request.json();

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
+import { consumeRateLimit, rateLimitExceeded } from "../../../../lib/security-rate-limit";
 import {
   buildVerificationLink,
   sendVerificationEmail,
@@ -24,6 +25,24 @@ function genericResponse() {
 }
 
 export async function POST(request) {
+  const bodyForLimit = await request.clone().json().catch(() => null);
+  const accountKey =
+    typeof bodyForLimit?.email === "string"
+      ? bodyForLimit.email.trim().toLowerCase()
+      : null;
+  const limit = await consumeRateLimit({
+    request,
+    scope: "auth.verification-resend",
+    accountKey,
+    limit: 5,
+    windowSeconds: 15 * 60,
+  });
+  if (!limit.allowed) {
+    return rateLimitExceeded(
+      NextResponse.json({ message: "Too many verification requests. Please try again later." }, { status: 429 }),
+      limit.retryAfterSeconds,
+    );
+  }
   let body;
 
   try {

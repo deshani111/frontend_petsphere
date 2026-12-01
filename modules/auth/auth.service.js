@@ -152,12 +152,21 @@ export async function getSessionAccount(sessionToken) {
       email: true,
       role: true,
       session_version: true,
+      account_status: true,
       is_verified: true,
       admin: { select: { admin_id: true } },
     },
   });
 
   if (!user) {
+    return null;
+  }
+
+  if (user.account_status !== "active") {
+    return null;
+  }
+
+  if (typeof session.role === "string" && session.role !== user.role) {
     return null;
   }
 
@@ -293,12 +302,17 @@ export async function loginAccount({ email, password, rememberMe = false }) {
       password_hash: true,
       role: true,
       session_version: true,
+      account_status: true,
       emailVerified: true,
     },
   });
 
   if (!user) {
     await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+    throw new AuthenticationError();
+  }
+
+  if (user.account_status !== "active") {
     throw new AuthenticationError();
   }
 

@@ -9,6 +9,7 @@ import {
   sendVerificationEmail,
 } from "../../../modules/auth/email.service";
 import { issueEmailVerificationToken } from "../../../modules/auth/verification.service";
+import { consumeRateLimit, rateLimitExceeded } from "../../../lib/security-rate-limit";
 
 const roleMap = {
   owner: "pet_owner",
@@ -45,6 +46,24 @@ function normalizeRole(role) {
 }
 
 export async function POST(request) {
+  const registrationBody = await request.clone().json().catch(() => null);
+  const registrationEmail =
+    typeof registrationBody?.email === "string"
+      ? registrationBody.email.trim().toLowerCase()
+      : null;
+  const registrationLimit = await consumeRateLimit({
+    request,
+    scope: "auth.register",
+    accountKey: registrationEmail,
+    limit: 5,
+    windowSeconds: 60 * 60,
+  });
+  if (!registrationLimit.allowed) {
+    return rateLimitExceeded(
+      NextResponse.json({ message: "Too many registration attempts. Please try again later." }, { status: 429 }),
+      registrationLimit.retryAfterSeconds,
+    );
+  }
   let body;
 
   try {

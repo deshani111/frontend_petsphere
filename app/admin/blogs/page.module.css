@@ -40,6 +40,8 @@
 .draft { color: #7b6c6b; }
 .actions { display: flex; align-items: center; gap: 12px; }
 .actions a, .actions button { display: inline-grid; place-items: center; border: 0; padding: 0; background: transparent; color: #964441; cursor: pointer; text-decoration: none; }
+.actions .approve, .actions .reject { padding: 4px 7px; border: 1px solid #bfe0ca; border-radius: 6px; background: #edf9f0; color: #25714b; font: inherit; font-size: .55rem; font-weight: 700; }
+.actions .reject { border-color: #efc4c1; background: #fff0ef; color: #a23935; }
 .actions a:last-child, .actions button:last-child { color: #cc4e4b; }
 .emptyState { display: grid; place-items: center; gap: 6px; padding: 36px 20px 40px; color: #7f6f6c; text-align: center; }
 .emptyState strong { color: #342829; font-size: .8rem; }

@@ -33,8 +33,11 @@ function parseMetadata(value) {
   }
 }
 
-function normalizeStatus(value) {
-  return value === "draft" ? "draft" : "published";
+function normalizeStatus(value, fallback = "approved") {
+  const status = typeof value === "string" ? value.toLowerCase().trim() : "";
+  // `published` is kept as a legacy alias for records created before moderation.
+  if (status === "published") return "approved";
+  return ["draft", "pending", "approved", "rejected"].includes(status) ? status : fallback;
 }
 
 function sanitizeCategory(value) {
@@ -143,6 +146,9 @@ function mapBlogPost(post) {
     author: getAuthorName(post.users),
     authorId: post.author_user_id ? toStringId(post.author_user_id) : "",
     primaryTag: typeof metadata.primaryTag === "string" ? metadata.primaryTag : "",
+    tags: Array.isArray(metadata.tags) ? metadata.tags.filter((tag) => typeof tag === "string") : [],
+    imageAlt: typeof metadata.imageAlt === "string" ? metadata.imageAlt : title,
+    imageCaption: typeof metadata.imageCaption === "string" ? metadata.imageCaption : "",
   };
 }
 
@@ -157,7 +163,8 @@ function normalizeBlogInput(body = {}) {
     typeof body.category === "string" ? body.category : metadata.category
   );
   const status = normalizeStatus(
-    typeof body.status === "string" ? body.status.toLowerCase() : metadata.status
+    typeof body.status === "string" ? body.status : metadata.status,
+    "approved"
   );
   const primaryTag =
     typeof body.primaryTag === "string" && body.primaryTag.trim()
@@ -203,8 +210,29 @@ function normalizeBlogInput(body = {}) {
       readTimeMinutes: Number.isFinite(readTimeValue)
         ? Math.max(1, Math.floor(readTimeValue))
         : estimateReadTime(content),
+      tags: Array.isArray(body.tags) ? body.tags.filter((tag) => typeof tag === "string" && tag.trim()).map((tag) => tag.trim()) : (Array.isArray(metadata.tags) ? metadata.tags : []),
+      imageAlt: typeof body.imageAlt === "string" ? body.imageAlt.trim() : (metadata.imageAlt || title),
+      imageCaption: typeof body.imageCaption === "string" ? body.imageCaption.trim() : (metadata.imageCaption || ""),
     },
   };
+}
+
+export async function listPublicBlogPosts() {
+  const posts = await listAdminBlogPosts({ status: "approved" });
+  return posts;
+}
+
+export async function listAuthorBlogPosts(authorUserId) {
+  const posts = await prisma.blog_post.findMany({
+    where: { author_user_id: BigInt(authorUserId) },
+    orderBy: { created_date: "desc" },
+    include: { users: { select: { user_id: true, first_name: true, last_name: true, full_name: true } } },
+  });
+  return posts.map(mapBlogPost);
+}
+
+export async function createCommunityBlogPost({ authorUserId, ...body }) {
+  return createAdminBlogPost({ ...body, authorUserId, status: "pending" });
 }
 
 async function findBlogPostOrNull(blogId) {

@@ -49,10 +49,7 @@ export async function POST(request) {
   }
 
   try {
-    const blog = await createAdminBlogPost({
-      ...body,
-      authorUserId: admin.id,
-    });
+    const blog = await createAdminBlogPost({ ...body, authorUserId: admin.id, status: body.status || "approved" });
 
     return NextResponse.json({ blog }, { status: 201 });
   } catch (error) {

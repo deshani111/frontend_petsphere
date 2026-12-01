@@ -13,6 +13,10 @@ export async function POST(request) {
       });
     } catch (error) {
       console.error("Could not invalidate the session server-side:", error);
+      return NextResponse.json(
+        { message: "Could not complete logout securely. Please try again." },
+        { status: 503 },
+      );
     }
   }
 

@@ -311,6 +311,7 @@ export async function changeAdminPassword(account, input = {}) {
     data: {
       password_hash: passwordHash,
       updated_at: new Date(),
+      session_version: { increment: 1 },
     },
   });
 }

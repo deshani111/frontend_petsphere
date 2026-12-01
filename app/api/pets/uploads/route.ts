@@ -53,13 +53,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const uploadDirectory = path.join(process.cwd(), "public", "uploads", "pets");
+    const uploadDirectory = path.join(process.cwd(), "storage", "pet-records");
     await mkdir(uploadDirectory, { recursive: true });
 
     const fileName = `${ownerId}-${randomUUID()}${extension}`;
     await writeFile(path.join(uploadDirectory, fileName), buffer);
 
-    return NextResponse.json({ url: `/uploads/pets/${fileName}` }, { status: 201 });
+    return NextResponse.json({ url: `/api/pets/medical-record/${fileName}` }, { status: 201 });
   } catch (error) {
     console.error("Pet file upload failed:", error);
     return NextResponse.json(

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { hasSafeOrigin } from "../../../../lib/request-security";
+import { consumeRateLimit, rateLimitExceeded } from "../../../../lib/security-rate-limit";
 import {
   AuthenticationError,
   EmailVerificationRequiredError,
@@ -30,7 +31,6 @@ export async function POST(request) {
   if (!hasSafeOrigin(request)) {
     return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
   }
-
   let body;
 
   try {
@@ -48,6 +48,21 @@ export async function POST(request) {
   const password = typeof body.password === "string" ? body.password : "";
   const rememberMe = body.rememberMe === true;
   const nextPath = getSafeNextPath(body.next);
+
+  const submittedEmailKey = typeof email === "string" ? email : null;
+  const loginLimit = await consumeRateLimit({
+    request,
+    scope: "auth.login",
+    accountKey: submittedEmailKey,
+    limit: 10,
+    windowSeconds: 15 * 60,
+  });
+  if (!loginLimit.allowed) {
+    return rateLimitExceeded(
+      NextResponse.json({ message: "Too many login attempts. Please try again later." }, { status: 429 }),
+      loginLimit.retryAfterSeconds,
+    );
+  }
 
   if (!email || !password) {
     return NextResponse.json(

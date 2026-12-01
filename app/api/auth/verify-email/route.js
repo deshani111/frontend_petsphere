@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { consumeRateLimit, rateLimitExceeded } from "../../../../lib/security-rate-limit";
 import {
   EmailVerificationError,
   verifyEmailVerificationToken,
@@ -13,6 +14,18 @@ function getRedirectUrl(request, status) {
 }
 
 export async function GET(request) {
+  const limit = await consumeRateLimit({
+    request,
+    scope: "auth.verification",
+    limit: 30,
+    windowSeconds: 15 * 60,
+  });
+  if (!limit.allowed) {
+    return rateLimitExceeded(
+      NextResponse.json({ message: "Too many verification attempts. Please try again later." }, { status: 429 }),
+      limit.retryAfterSeconds,
+    );
+  }
   const url = new URL(request.url);
   const token = url.searchParams.get("token");
 

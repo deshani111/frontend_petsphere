@@ -23,9 +23,17 @@ export async function POST(request: Request) {
     );
   }
 
+  const idempotencyKey = request.headers.get("Idempotency-Key");
+  if (!idempotencyKey || !/^[A-Za-z0-9._-]{8,128}$/.test(idempotencyKey)) {
+    return NextResponse.json(
+      { message: "A valid Idempotency-Key header is required." },
+      { status: 400 }
+    );
+  }
+
   let result;
   try {
-    result = await createOwnerBooking(ownerId, body);
+    result = await createOwnerBooking(ownerId, body, idempotencyKey);
   } catch (error) {
     console.error("Could not create booking:", error);
     return NextResponse.json(

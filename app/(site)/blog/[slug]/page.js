@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { blogPosts, getClientPosts, subscribeToBlogPosts } from "../../../../lib/blog-data";
 import styles from "./page.module.css";
 
@@ -58,14 +58,30 @@ export default function BlogPostPage() {
   const params = useParams();
   const slug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug;
   const posts = useSyncExternalStore(subscribeToBlogPosts, getClientPosts, () => blogPosts);
-  const post = posts.find((item) => item.slug === slug);
+  const [communityPost, setCommunityPost] = useState(null);
   const [commentSent, setCommentSent] = useState(false);
+
+  useEffect(() => {
+    if (!slug?.startsWith("community-")) return;
+    const id = slug.slice("community-".length);
+    fetch(`/api/blogs/${id}`, { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => {
+        if (!payload?.blog) return;
+        const blog = payload.blog;
+        setCommunityPost({ ...blog, slug, subtitle: blog.excerpt, imageAlt: blog.imageAlt || blog.title, imageCaption: blog.imageCaption || "", author: { name: blog.author, avatar: "PS" }, readTime: blog.readTimeLabel, content: (blog.content || "").split(/\n{2,}/).map((text) => ({ type: "paragraph", text })) });
+      });
+  }, [slug]);
+
+  const post = communityPost || posts.find((item) => item.slug === slug);
 
   if (!slug) return <ArticleSkeleton />;
 
-  if (!post) {
+  if (!post && !slug.startsWith("community-")) {
     return <main className={styles.articlePage}><section className={styles.notFound}><p className={styles.category}>404</p><h1>Sorry, we could not find this post.</h1><Link className={styles.backLink} href="/blog">Back to Blog</Link></section></main>;
   }
+
+  if (!post) return <ArticleSkeleton />;
 
   const relatedPosts = (post.relatedSlugs || []).map((relatedSlug) => posts.find((item) => item.slug === relatedSlug)).filter(Boolean).slice(0, 3);
   const previousPost = posts.find((item) => item.slug === post.previousSlug);

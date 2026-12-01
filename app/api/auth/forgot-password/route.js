@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildPasswordResetLink, sendPasswordResetEmail } from "../../../../modules/auth/email.service";
 import { discardPasswordResetToken, requestPasswordReset } from "../../../../modules/auth/password-reset.service";
+import { consumeRateLimit, rateLimitExceeded } from "../../../../lib/security-rate-limit";
 
 export const runtime = "nodejs";
 
@@ -16,6 +17,24 @@ function getClientIp(request) {
 }
 
 export async function POST(request) {
+  const bodyForLimit = await request.clone().json().catch(() => null);
+  const accountKey =
+    typeof bodyForLimit?.email === "string"
+      ? bodyForLimit.email.trim().toLowerCase()
+      : null;
+  const limit = await consumeRateLimit({
+    request,
+    scope: "auth.password-reset-request",
+    accountKey,
+    limit: 5,
+    windowSeconds: 15 * 60,
+  });
+  if (!limit.allowed) {
+    return rateLimitExceeded(
+      NextResponse.json({ message: "Too many password-reset requests. Please try again later." }, { status: 429 }),
+      limit.retryAfterSeconds,
+    );
+  }
   let body = {};
   try {
     body = await request.json();
