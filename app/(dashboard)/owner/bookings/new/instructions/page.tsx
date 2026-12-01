@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import BookingSummary from "../components/booking-summary";
-import { useBooking } from "../components/booking-context";
+import { BookingStepLink, useBooking } from "../components/booking-context";
 
 const fields = [
   {
@@ -26,38 +26,18 @@ const fields = [
   },
 ] as const;
 
-const services = {
-  boarding: {
-    name: "Boarding",
-    price: "8,500.00",
-    unit: "/ night",
-  },
-  walking: {
-    name: "Walking",
-    price: "4,000.00",
-    unit: "/ hour",
-  },
-  grooming: {
-    name: "Grooming",
-    price: "6,000.00",
-    unit: "/ session",
-  },
-  training: {
-    name: "Training",
-    price: "5,000.00",
-    unit: "/ hour",
-  },
-};
-
 export default function BookingInstructionsPage() {
-  const { draft, setDraft } = useBooking();
+  const {
+    draft,
+    setDraft,
+    pets,
+    price,
+    quoting,
+    submit,
+    submitting,
+  } = useBooking();
 
   const notes = draft.notes ?? {};
-
-  const selectedService =
-    draft.service && draft.service in services
-      ? services[draft.service as keyof typeof services]
-      : services.boarding;
 
   return (
     <div className="booking-content-grid">
@@ -102,6 +82,11 @@ export default function BookingInstructionsPage() {
           ))}
         </div>
 
+        {pets.filter(p=>draft.petIds.includes(String(p.pet_id))).map(pet=><fieldset key={pet.pet_id} className="mt-4 rounded-xl border border-[#ead1cf] p-4">
+          <legend className="px-1 text-sm font-semibold">{pet.pet_name}&apos;s instructions (optional)</legend>
+          {fields.map(field=><label key={field.id} className="mt-2 block text-xs">{field.title}<textarea rows={2} maxLength={2000} value={draft.petNotes[pet.pet_id]?.[field.id]??""} className="mt-1 w-full rounded-lg border border-[#ead1cf] p-2 text-sm" onChange={event=>setDraft({petNotes:{...draft.petNotes,[pet.pet_id]:{...draft.petNotes[pet.pet_id],[field.id]:event.target.value}}})}/></label>)}
+        </fieldset>)}
+
         <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
           <Link
             href="/owner/bookings"
@@ -111,28 +96,22 @@ export default function BookingInstructionsPage() {
           </Link>
 
           <div className="flex gap-3">
-            <Link
-              href="/owner/bookings/new/dates"
+            <BookingStepLink step="dates"
               className="rounded-[7px] border border-[#DCC0BF] px-4 py-2.5 text-[13px] text-[#A13D3F] transition hover:bg-[#fff4f2]"
             >
               ← Previous
-            </Link>
+            </BookingStepLink>
 
-            <Link
-              href="/owner/bookings/requested"
+            <button type="button" disabled={submitting||quoting||!price} onClick={()=>void submit()}
               className="rounded-[7px] bg-[#A13D3F] px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_5px_10px_rgba(161,61,63,.17)] transition hover:bg-[#8f3539]"
             >
-              Confirm Booking
-            </Link>
+              {submitting?"Requesting…":"Confirm Booking"}
+            </button>
           </div>
         </div>
       </section>
 
-      <BookingSummary
-        service={selectedService.name}
-        price={selectedService.price}
-        unit={selectedService.unit}
-      />
+      <BookingSummary />
     </div>
   );
 }

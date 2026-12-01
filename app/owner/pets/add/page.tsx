@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { combinePetNotes } from "../../../../lib/pet-notes";
 type AddPetForm = {
   pet_name: string;
@@ -86,8 +86,11 @@ function CalendarIcon() {
     </svg>
   );
 }
-export default function AddPetPage() {
+function AddPetPage() {
   const router = useRouter();
+  const params = useSearchParams();
+  const draftId = params.get("bookingDraft");
+  const bookingReturn = draftId && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(draftId) ? "/owner/bookings/new/pet?draftId=" + draftId : "/owner/pets";
   const [form, setForm] = useState<AddPetForm>(initialForm);
   const [errors, setErrors] = useState<FormErrors>({});
   const [photoPreview, setPhotoPreview] = useState("");
@@ -366,7 +369,10 @@ export default function AddPetPage() {
         setSubmitError(result?.message || "Could not create pet. Please try again.");
         return;
       }
-      router.push("/owner/pets");
+      const bookingDraft=new URLSearchParams(window.location.search).get("bookingDraft");
+      if(bookingDraft && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(bookingDraft)) {
+        router.push("/owner/bookings/new/pet?draftId="+bookingDraft+"&addedPet="+encodeURIComponent(String(result.pet.pet_id)));
+      } else router.push("/owner/pets");
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Could not create pet. Please try again.");
     } finally {
@@ -380,7 +386,7 @@ export default function AddPetPage() {
           <div className="mb-5">
             <div>
               <Link
-                href="/owner/pets"
+                href={bookingReturn}
                 className="mb-1 inline-flex items-center gap-1 text-xs text-[#8b7d7e] hover:text-[#ab3d42]"
               >
                 My Pets <span aria-hidden="true">&rsaquo;</span> Add New Pet
@@ -587,7 +593,7 @@ export default function AddPetPage() {
                 </aside>
               </div>
               <div className="mt-5 flex flex-col-reverse gap-3 border-t border-[#f3e5e5] pt-4 sm:flex-row sm:justify-end">
-                <Link href="/owner/pets" className="inline-flex h-10 items-center justify-center rounded-lg border border-[#f0dada] bg-white px-5 text-sm font-medium text-[#705f61] transition hover:bg-[#fff7f7]">
+                <Link href={bookingReturn} className="inline-flex h-10 items-center justify-center rounded-lg border border-[#f0dada] bg-white px-5 text-sm font-medium text-[#705f61] transition hover:bg-[#fff7f7]">
                   Cancel
                 </Link>
                 <button type="submit" disabled={isSaving} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#a63842] px-5 text-sm font-semibold text-white transition hover:bg-[#922f38] disabled:cursor-not-allowed disabled:opacity-60">
@@ -601,4 +607,8 @@ export default function AddPetPage() {
         </main>
     </div>
   );
+}
+
+export default function AddPetScreen() {
+  return <Suspense fallback={<p className="p-6 text-sm">Loading pet form...</p>}><AddPetPage /></Suspense>;
 }

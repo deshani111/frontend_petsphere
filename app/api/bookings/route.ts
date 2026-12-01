@@ -1,5 +1,3 @@
-import { NextResponse } from "next/server";
-import { getCurrentOwnerId } from "../../../lib/session";
 import { createOwnerBooking } from "../../../modules/bookings/booking.service";
 
 export async function POST(request: Request) {

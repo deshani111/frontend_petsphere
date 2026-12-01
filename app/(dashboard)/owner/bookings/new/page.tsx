@@ -2,54 +2,8 @@
 "use client";
 
 import Link from "next/link";
-import BookingSummary from "./components/booking-summary";
-import { useBooking, type ServiceId } from "./components/booking-context";
-
-const services: Array<{
-  id: ServiceId;
-  name: string;
-  description: string;
-  price: string;
-  unit: string;
-  icon: string;
-}> = [
-  {
-    id: "boarding",
-    name: "Boarding",
-    description:
-      "Overnight stay in a cozy home environment with daily updates and personalized care.",
-    price: "8,500.00",
-    unit: "/ night",
-    icon: "⌂",
-  },
-  {
-    id: "walking",
-    name: "Walking",
-    description:
-      "A refreshing 60-minute neighborhood walk for exercise and play to keep your pet active.",
-    price: "4,000.00",
-    unit: "/ hour",
-    icon: "♟",
-  },
-  {
-    id: "grooming",
-    name: "Grooming",
-    description:
-      "Full spa treatment including bath, hair trim, and nail clipping by professional stylists.",
-    price: "6,000.00",
-    unit: "/ session",
-    icon: "✂",
-  },
-  {
-    id: "training",
-    name: "Training",
-    description:
-      "Professional behavioral training sessions for all age groups and breeds to improve obedience.",
-    price: "5,000.00",
-    unit: "/ hour",
-    icon: "◇",
-  },
-];
+import BookingSummary,{currency} from "./components/booking-summary";
+import { BookingStepLink,useBooking, type ServiceId } from "./components/booking-context";
 
 function ServiceIcon({ service }: { service: ServiceId }) {
   const shared = "h-4 w-4 fill-none stroke-current";
@@ -109,14 +63,7 @@ function ServiceIcon({ service }: { service: ServiceId }) {
 }
 
 export default function NewBookingPage() {
-  const { draft, setDraft } = useBooking();
-
-  const selectedService = draft.service ?? "boarding";
-
-  const selected =
-    services.find((service) => service.id === selectedService) ??
-    services[0];
-
+  const { draft, setDraft,services } = useBooking();
   return (
     <div className="booking-content-grid">
       <section className="min-w-0">
@@ -125,27 +72,28 @@ export default function NewBookingPage() {
         </h1>
 
         <p className="mb-4 mt-1.5 text-[12px] text-[#7c7071]">
-          Select the best care option for your companion.
+          Select one or more services offered by your sitter.
         </p>
 
+        {!services.some(s=>s.bookable) && <p className="mb-4 text-sm">This sitter has no bookable services.</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {services.map((service) => {
-            const isSelected = service.id === selectedService;
+            const isSelected = service.bookable&&draft.serviceIds.includes(service.id);
 
             return (
               <button
                 type="button"
                 key={service.id}
-                onClick={() => setDraft({ service: service.id })}
-                className={`relative min-h-[220px] overflow-hidden rounded-[11px] border bg-white p-3.5 text-left text-[#292323] transition hover:border-[#A13D3F] ${
+                disabled={!service.bookable} onClick={() => setDraft({ serviceIds: isSelected ? draft.serviceIds.filter(id=>id!==service.id) : [...draft.serviceIds,service.id] })}
+                className={`relative min-h-[220px] overflow-hidden rounded-[11px] border bg-white p-3.5 text-left text-[#292323] transition hover:border-[#A13D3F] disabled:bg-[#f4f4f4] disabled:text-[#737373] disabled:border-[#dedede] disabled:cursor-not-allowed ${
                   isSelected
                     ? "border-[#A13D3F] shadow-[inset_0_0_0_1px_#A13D3F]"
                     : "border-[#e9cfcd]"
                 }`}
                 aria-pressed={isSelected}
               >
-                <span className="absolute left-3.5 top-3.5 grid h-7 w-7 place-items-center rounded-[7px] bg-[#fae6e3] text-[#b23f43]">
-                  <ServiceIcon service={service.id} />
+                <span className="absolute left-3.5 top-3.5 grid h-7 w-7 place-items-center rounded-[7px] " style={{background:service.bookable?"#fae6e3":"#e9e9e9",color:service.bookable?"#b23f43":"#737373"}}>
+                  <ServiceIcon service={service.name.toLowerCase()} />
                 </span>
 
                 <span
@@ -163,7 +111,7 @@ export default function NewBookingPage() {
                 </strong>
 
                 <p className="mb-10 mt-2 text-[12px] leading-[1.45] text-[#675c5d]">
-                  {service.description}
+                  {service.bookable?service.description:service.reason}
                 </p>
 
                 <b
@@ -171,9 +119,9 @@ export default function NewBookingPage() {
                     isSelected ? "text-[#b23f43]" : ""
                   }`}
                 >
-                  Rs.{service.price}
-                  <em className="ml-1 text-[10px] font-normal not-italic text-[#6d6263]">
-                    {service.unit}
+                  {service.bookable&&service.price?currency(service.price):"Unavailable"}
+                  <em hidden={!service.bookable} className="ml-1 text-[10px] font-normal not-italic text-[#6d6263]">
+                    / {service.unit} · {service.basis==="pet"?"per pet":"per booking"}
                   </em>
                 </b>
               </button>
@@ -189,20 +137,15 @@ export default function NewBookingPage() {
             Cancel
           </Link>
 
-          <Link
-            href="/owner/bookings/new/pet"
+          <BookingStepLink step="pet" disabled={!draft.serviceIds.length}
             className="rounded-[7px] bg-[#A13D3F] px-4 py-2 text-[9px] font-bold text-white shadow-[0_5px_10px_rgba(161,61,63,.17)]"
           >
             Next <span className="ml-[5px] text-[13px]">→</span>
-          </Link>
+          </BookingStepLink>
         </div>
       </section>
 
-      <BookingSummary
-        service={selected.name}
-        price={selected.price}
-        unit={selected.unit}
-      />
+      <BookingSummary />
     </div>
   );
 }

@@ -29,6 +29,7 @@ npm-debug.log*
 tsconfig.tsbuildinfo
 
 storage/identity-verification/
+/private_uploads/owner_identity/
 
 .next-register-check/
 

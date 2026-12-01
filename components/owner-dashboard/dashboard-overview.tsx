@@ -333,7 +333,7 @@ export function DashboardOverview({
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
                 href="/owner/sitters"
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-[#852c36] shadow-md transition duration-200 hover:-translate-y-0.5 hover:bg-rose-50 hover:shadow-lg"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold ps-text-primary shadow-md transition duration-200 hover:-translate-y-0.5 hover:bg-rose-50 hover:shadow-lg"
               >
                 <Search size={15} />
                 Explore Services

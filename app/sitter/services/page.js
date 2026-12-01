@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { ServicePricing } from "../../../components/bookings/service-pricing";
 import { useEffect, useState } from "react";
-import { Home, Footprints, Scissors, Dumbbell, Edit, Trash2, Check } from "lucide-react";
+import { Home, Footprints, Scissors, Dumbbell, Edit, Trash2 } from "lucide-react";
 import styles from "./services.module.css";
 
 export default function MyServicesPage() {
@@ -58,7 +59,7 @@ export default function MyServicesPage() {
                 <div className={styles.header}>
                   <div>
                     <h3>{service.name}</h3>
-                    <p>{service.description}</p>
+                    <p>{service.description}</p><ServicePricing id={service.id} price={service.price} unit={service.unit} basis={service.basis} duration={service.duration} onSaved={load} />
                   </div>
                   <div className={styles.priceTag}>
                     <span className={styles.price}>Rs. {service.price}</span>

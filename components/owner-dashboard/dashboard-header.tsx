@@ -2,19 +2,17 @@
 "use client";
 
 import Image from "next/image";
-import { BellIcon } from "./dashboard-icons";
+import { BookingNotifications } from "../bookings/booking-notifications";
 import { useOwnerHeaderName } from "./owner-header-context";
 
 type DashboardHeaderProps = {
   userName?: string;
   userImage?: string | null;
-  unreadMessages?: number;
 };
 
 export function DashboardHeader({
   userName,
   userImage,
-  unreadMessages = 0,
 }: DashboardHeaderProps) {
   const ownerName = useOwnerHeaderName();
 
@@ -31,23 +29,7 @@ export function DashboardHeader({
   return (
     <header className="sticky top-0 z-20 flex min-h-16 justify-end border-b border-[#EEDFE1] bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
       <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
-        {/* Notification Button */}
-        <button
-          type="button"
-          disabled
-          title="Owner message center is not implemented yet"
-          aria-label={`${unreadMessages} unread messages`}
-          className="relative grid size-10 cursor-not-allowed place-items-center rounded-lg text-[#75686A] opacity-80 transition-colors hover:bg-[#FFF1F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A13D3F]"
-        >
-          <BellIcon className="size-4" />
-
-          {unreadMessages > 0 && (
-            <span className="absolute right-1 top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-[#A13D3F] px-1 text-[8px] font-bold text-white">
-              {unreadMessages > 9 ? "9+" : unreadMessages}
-            </span>
-          )}
-        </button>
-
+        <BookingNotifications role="owner" />
         {/* Divider */}
         <span className="hidden h-8 w-px bg-[#EEDFE1] sm:block" />
 

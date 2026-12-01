@@ -13,6 +13,13 @@ enum AdvertisementStatus {
   rejected
 }
 
+enum OwnerIdentityVerificationStatus {
+  not_submitted
+  pending
+  approved
+  rejected
+}
+
 model admin {
   admin_id BigInt @id @default(autoincrement())
   user_id  BigInt @unique
@@ -79,6 +86,18 @@ model blog_post {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model booking {
+  request_key String? @db.Uuid
+  decided_at DateTime? @db.Timestamp(6)
+  rejection_reason String? @db.VarChar(1000)
+  drop_off String? @db.VarChar(5)
+  pick_up String? @db.VarChar(5)
+  booking_services booking_service[]
+  booking_pets booking_pet[]
+  drafts booking_draft[]
+  status_history booking_status_history[]
+  messages message[]
+  @@unique([owner_id,request_key])
+  @@index([sitter_id,status,start_date])
   booking_id      BigInt        @id @default(autoincrement())
   owner_id        BigInt
   sitter_id       BigInt?
@@ -114,6 +133,9 @@ model item {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model message {
+  booking_id BigInt?
+  booking booking? @relation(fields:[booking_id],references:[booking_id],onDelete:SetNull)
+  @@index([booking_id,sent_date])
   message_id                       BigInt   @id @default(autoincrement())
   sender_id                        BigInt
   receiver_id                      BigInt
@@ -128,6 +150,7 @@ model message {
 }
 
 model notification {
+  link String? @db.VarChar(255)
   notification_id BigInt   @id @default(autoincrement())
   user_id         BigInt
   type            String?  @db.VarChar(50)
@@ -167,6 +190,13 @@ model orders {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model payment {
+  gateway_order_id String? @unique @db.VarChar(100)
+  gateway_payment_id String? @unique @db.VarChar(100)
+  currency String @default("LKR") @db.VarChar(3)
+  gateway_status String? @db.VarChar(4)
+  verified_at DateTime? @db.Timestamp(6)
+  customer Json?
+
   payment_id      BigInt   @id @default(autoincrement())
   booking_id      BigInt?
   amount          Decimal  @db.Decimal(10, 2)
@@ -182,6 +212,7 @@ model payment {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model pet {
+  booking_pets booking_pet[]
   pet_id         BigInt    @id @default(autoincrement())
   owner_id       BigInt
   pet_name       String    @db.VarChar(100)
@@ -201,24 +232,62 @@ model pet {
 }
 
 model pet_owner {
-  owner_id          BigInt          @id @default(autoincrement())
-  user_id           BigInt          @unique
-  emergency_contact String?         @db.VarChar(50)
-  address           String?         @db.VarChar(255)
-  city              String?         @db.VarChar(100)
-  advertisement     advertisement[]
-  booking           booking[]
-  orders            orders[]
-  pet               pet[]
-  users             users           @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
-  premium           premium[]
-  review            review[]
+  owner_id                   BigInt                       @id @default(autoincrement())
+  user_id                    BigInt                       @unique
+  emergency_contact          String?                      @db.VarChar(50)
+  address                    String?                      @db.VarChar(255)
+  city                       String?                      @db.VarChar(100)
+  bio                        String?
+  booking_updates_enabled    Boolean                      @default(true)
+  caregiver_messages_enabled Boolean                      @default(true)
+  newsletter_enabled         Boolean                      @default(false)
+  advertisement              advertisement[]
+  booking                    booking[]
+  booking_drafts             booking_draft[]
+  identity_verification      owner_identity_verification?
+  orders                     orders[]
+  pet                        pet[]
+  users                      users                        @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  premium                    premium[]
+  review                     review[]
 
   @@index([user_id], map: "idx_pet_owner_user_id")
 }
 
+model owner_identity_verification {
+  verification_id     BigInt                                 @id @default(autoincrement())
+  owner_id            BigInt                                 @unique
+  status              OwnerIdentityVerificationStatus        @default(not_submitted)
+  rejection_reason    String?
+  submitted_at        DateTime?                              @db.Timestamp(6)
+  reviewed_at         DateTime?                              @db.Timestamp(6)
+  reviewed_by_user_id BigInt?
+  documents           owner_identity_verification_document[]
+  pet_owner           pet_owner                              @relation(fields: [owner_id], references: [owner_id], onDelete: Cascade, onUpdate: NoAction)
+  reviewed_by_user    users?                                 @relation("owner_identity_verification_reviewer", fields: [reviewed_by_user_id], references: [user_id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([status, submitted_at], map: "idx_owner_identity_verification_status")
+  @@index([reviewed_by_user_id], map: "idx_owner_identity_verification_reviewer")
+}
+
+model owner_identity_verification_document {
+  document_id     BigInt                      @id @default(autoincrement())
+  verification_id BigInt
+  document_type   String                      @db.VarChar(30)
+  storage_path    String                      @db.VarChar(500)
+  content_type    String                      @db.VarChar(50)
+  updated_at      DateTime                    @default(now()) @db.Timestamp(6)
+  verification    owner_identity_verification @relation(fields: [verification_id], references: [verification_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([verification_id, document_type], map: "uq_owner_identity_verification_document_type")
+  @@index([verification_id], map: "idx_owner_identity_verification_document")
+}
+
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model pet_sitter {
+  boarding_capacity Int @default(1)
+  appointment_capacity Int @default(1)
+  booking_drafts booking_draft[]
   sitter_id               BigInt                         @id @default(autoincrement())
   user_id                 BigInt                         @unique
   address                 String?                        @db.VarChar(255)
@@ -281,6 +350,8 @@ model sitter_unavailable_date {
 }
 
 model pet_sitter_service {
+  pricing_basis String @default("booking") @db.VarChar(10)
+  duration_minutes Int @default(60)
   sitter_id       BigInt
   service_type_id BigInt
   price           Decimal      @default(0) @db.Decimal(10, 2)
@@ -333,6 +404,7 @@ model review {
 }
 
 model service_type {
+  booking_services booking_service[]
   service_type_id    BigInt               @id @default(autoincrement())
   name               String               @db.VarChar(100)
   description        String?
@@ -366,6 +438,30 @@ model users {
   notification                       notification[]
   pet_owner                          pet_owner?
   pet_sitter                         pet_sitter?
+  user_id                               BigInt                        @id @default(autoincrement())
+  first_name                            String                        @db.VarChar(100)
+  last_name                             String                        @db.VarChar(100)
+  full_name                             String?                       @default(dbgenerated("(((first_name)::text || ' '::text) || (last_name)::text)")) @db.VarChar(200)
+  email                                 String                        @unique @db.VarChar(255)
+  password_hash                         String                        @db.VarChar(255)
+  phone_number                          String?                       @unique @db.VarChar(20)
+  role                                  String                        @db.VarChar(20)
+  is_verified                           Boolean                       @default(false)
+  created_at                            DateTime                      @default(now()) @db.Timestamp(6)
+  updated_at                            DateTime                      @default(now()) @db.Timestamp(6)
+  emailVerified                         Boolean                       @default(false)
+  session_version                       Int                           @default(0)
+  emailVerificationTokens               EmailVerificationToken[]
+  passwordResetTokens                   PasswordResetToken[]
+  passwordResetRequests                 PasswordResetRequest[]
+  admin                                 admin?
+  blog_post                             blog_post[]
+  message_message_receiver_idTousers    message[]                     @relation("message_receiver_idTousers")
+  message_message_sender_idTousers      message[]                     @relation("message_sender_idTousers")
+  notification                          notification[]
+  pet_owner                             pet_owner?
+  pet_sitter                            pet_sitter?
+  owner_identity_verifications_reviewed owner_identity_verification[] @relation("owner_identity_verification_reviewer")
 
   @@index([email], map: "idx_users_email")
 }
@@ -431,4 +527,53 @@ model BookingIdempotencyKey {
   @@unique([ownerId, scope, key])
   @@index([ownerId])
   @@index([expiresAt])
+model booking_service {
+  booking_service_id BigInt @id @default(autoincrement())
+  booking_id BigInt
+  service_type_id BigInt
+  service_name String @db.VarChar(100)
+  unit_price Decimal @db.Decimal(10,2)
+  pricing_unit String @db.VarChar(20)
+  pricing_basis String @db.VarChar(10)
+  quantity Int
+  pet_multiplier Int @default(1)
+  line_total Decimal @db.Decimal(10,2)
+  starts_at DateTime @db.Timestamp(6)
+  ends_at DateTime @db.Timestamp(6)
+  booking booking @relation(fields:[booking_id], references:[booking_id], onDelete:Cascade)
+  service_type service_type @relation(fields:[service_type_id], references:[service_type_id], onDelete:Restrict)
+  @@unique([booking_id,service_type_id])
+  @@index([starts_at,ends_at])
+}
+model booking_pet {
+  booking_id BigInt
+  pet_id BigInt
+  instructions Json?
+  booking booking @relation(fields:[booking_id], references:[booking_id], onDelete:Cascade)
+  pet pet @relation(fields:[pet_id], references:[pet_id], onDelete:Restrict)
+  @@id([booking_id,pet_id])
+  @@index([pet_id])
+}
+model booking_draft {
+  draft_id String @id @default(uuid()) @db.Uuid
+  owner_id BigInt
+  sitter_id BigInt
+  booking_id BigInt?
+  data Json
+  version Int @default(0)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  expires_at DateTime @db.Timestamp(6)
+  owner pet_owner @relation(fields:[owner_id],references:[owner_id],onDelete:Cascade)
+  sitter pet_sitter @relation(fields:[sitter_id],references:[sitter_id],onDelete:Cascade)
+  booking booking? @relation(fields:[booking_id],references:[booking_id],onDelete:SetNull)
+  @@index([owner_id,expires_at])
+}
+model booking_status_history {
+  history_id BigInt @id @default(autoincrement())
+  booking_id BigInt
+  status String @db.VarChar(20)
+  reason String? @db.VarChar(1000)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  booking booking @relation(fields:[booking_id],references:[booking_id],onDelete:Cascade)
+  @@index([booking_id,created_at])
 }

@@ -48,8 +48,13 @@ export default async function RootLayout({ children }) {
   const userRole = account?.role ?? null;
 
   return (
-    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <body className={`${inter.variable} ${playfairDisplay.variable} ${manrope.variable}`}>
+    <html
+      lang="en"
+      className={`${inter.variable} ${playfairDisplay.variable} ${manrope.variable}`}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
+      <body>
         <LayoutShell
           isAuthenticated={isAuthenticated}
           userRole={userRole}

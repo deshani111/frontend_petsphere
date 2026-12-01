@@ -18,12 +18,10 @@ export default function ManageAvailabilityPage() {
     Sat: true,
     Sun: true
   });
-  const [maxDogs, setMaxDogs] = useState(2);
-  const [blockedDates, setBlockedDates] = useState([
-    { date: "15 Aug 2026", reason: "Vacation" },
-    { date: "22 Aug 2026", reason: "Already booked" },
-    { date: "05 Sep 2026", reason: "Family event" }
-  ]);
+  const [maxDogs, setMaxDogs] = useState(1);
+  const [appointmentCapacity,setAppointmentCapacity]=useState(1);
+  const [hours,setHours]=useState({});
+  const [blockedDates, setBlockedDates] = useState([]);
   const [newBlockedDate, setNewBlockedDate] = useState("");
   const [newBlockedReason, setNewBlockedReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -31,9 +29,9 @@ export default function ManageAvailabilityPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const load = () => { setLoading(true); setError(""); fetch("/api/sitter/availability").then(async (r) => { const data = await r.json(); if (!r.ok) throw new Error(data.message || "Unable to load availability."); return data; }).then((data) => { if (data.days) { const keys = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; const next = {}; keys.forEach((key, weekday) => { next[key] = data.days.find((day) => day.weekday === weekday)?.is_available ?? true; }); setAvailableDays(next); } }).catch((reason) => setError(reason.message || "Unable to load availability.")).finally(() => setLoading(false)); };
+  const load = () => { setLoading(true); setError(""); fetch("/api/sitter/availability").then(async (r) => { const data = await r.json(); if (!r.ok) throw new Error(data.message || "Unable to load availability."); return data; }).then((data) => { setMaxDogs(data.boardingCapacity??1);setAppointmentCapacity(data.appointmentCapacity??1);setBlockedDates((data.blockedDates??[]).map(item=>({date:item.unavailable_date.slice(0,10),reason:item.reason??""})));setHours(Object.fromEntries((data.days??[]).map(day=>[day.weekday,{start:day.start_time,end:day.end_time}]))); if (data.days) { const keys = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; const next = {}; keys.forEach((key, weekday) => { next[key] = data.days.find((day) => day.weekday === weekday)?.is_available ?? true; }); setAvailableDays(next); } }).catch((reason) => setError(reason.message || "Unable to load availability.")).finally(() => setLoading(false)); };
   useEffect(() => { const timer = window.setTimeout(load, 0); return () => window.clearTimeout(timer); }, []);
-  const saveAvailability = async () => { setSaving(true); setMessage(""); setError(""); try { const keys = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; const response = await fetch("/api/sitter/availability", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days: keys.map((key, weekday) => ({ weekday, isAvailable: availableDays[key], startTime: "09:00", endTime: "17:00" })) }) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || "Unable to save availability."); setMessage(data.message); } catch (reason) { setError(reason.message || "Unable to save availability."); } finally { setSaving(false); } };
+  const saveAvailability = async () => { setSaving(true); setMessage(""); setError(""); try { const keys = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; const response = await fetch("/api/sitter/availability", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ boardingCapacity:maxDogs,appointmentCapacity,blockedDates,days: keys.map((key, weekday) => ({ weekday, isAvailable: availableDays[key], startTime: hours[weekday]?.start??"09:00", endTime: hours[weekday]?.end??"17:00" })) }) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || "Unable to save availability."); setMessage(data.message); } catch (reason) { setError(reason.message || "Unable to save availability."); } finally { setSaving(false); } };
 
   const services = [
     { name: "Boarding", icon: <Home size={18} /> },
@@ -69,7 +67,7 @@ export default function ManageAvailabilityPage() {
           <h1>Manage Availability</h1>
         </div>
 
-        <p className={styles.subtitle}>Set your available days, time slots, and blocked dates for each service</p>
+        <p className={styles.subtitle}>Set your available days and blocked dates. This schedule applies to all services.</p>
 
         <div className={styles.serviceTabs}>
           {services.map((service) => (
@@ -99,7 +97,7 @@ export default function ManageAvailabilityPage() {
           <section className={styles.section}>
             <div className={styles.sectionHeader}>
               <h2>1. Set Available Days</h2>
-              <p>Select the days when you are available for {selectedService.toLowerCase()} (full day).</p>
+              <p>Select the days when you are available. Appointment times use your saved working hours.</p>
             </div>
 
             <div className={styles.dayGrid}>
@@ -116,9 +114,10 @@ export default function ManageAvailabilityPage() {
               ))}
             </div>
 
+            <div className="mt-3 grid gap-2">{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map((day,index)=><label key={day} className="flex items-center gap-2 text-xs">{day}<input aria-label={day+" opening time"} type="time" value={hours[index]?.start??"09:00"} onChange={e=>setHours({...hours,[index]:{start:e.target.value,end:hours[index]?.end??"17:00"}})}/><input aria-label={day+" closing time"} type="time" value={hours[index]?.end??"17:00"} onChange={e=>setHours({...hours,[index]:{start:hours[index]?.start??"09:00",end:e.target.value}})}/></label>)}</div>
             <div className={styles.info}>
               <AlertCircle size={13} />
-              <span>Customers will be able to book you for full day stays on the selected days.</span>
+              <span>Boarding drop-off, pick-up and appointments must be within your working hours.</span>
             </div>
           </section>
 
@@ -138,11 +137,12 @@ export default function ManageAvailabilityPage() {
               <span className={styles.maxDogsValue}>{maxDogs}</span>
               <button
                 className={styles.plusBtn}
-                onClick={() => setMaxDogs(maxDogs + 1)}
+                onClick={() => setMaxDogs(Math.min(50,maxDogs + 1))}
               >
                 <Plus size={14} />
               </button>
-              <p className={styles.hint}>You can update this anytime.</p>
+              <p className={styles.hint}>Boarding capacity counts all selected pets.</p>
+              <label className="text-sm">Concurrent appointments <input className="ml-2 w-16 rounded border p-1" type="number" min="1" max="50" value={appointmentCapacity} onChange={e=>setAppointmentCapacity(Number(e.target.value))}/></label>
             </div>
           </section>
 

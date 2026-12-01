@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Clock3 } from "lucide-react";
 import BookingSummary from "../components/booking-summary";
-import { useBooking } from "../components/booking-context";
+import { BookingStepLink,useBooking } from "../components/booking-context";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -27,23 +27,21 @@ function dateKey(date: Date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-function displayDate(date: Date) {
-  return `${monthNames[date.getMonth()].slice(0, 3)} ${date.getDate()}`;
-}
-
 export default function BookingDatesPage() {
-  const { draft, setDraft } = useBooking();
+  const { draft, setDraft,services,price,quoteError,availability } = useBooking();
+  const startDate=draft.startDate?new Date(draft.startDate+"T00:00:00"):null;
+  const endDate=draft.endDate?new Date(draft.endDate+"T00:00:00"):null;
+  const overnight=services.some(s=>draft.serviceIds.includes(s.id)&&["night","day"].includes(s.unit??""));
+  const localDate=(date:Date)=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
 
   const today = new Date();
 
   const [month, setMonth] = useState(
-    new Date((draft.startDate ?? today).getFullYear(), (draft.startDate ?? today).getMonth(), 1)
+    new Date((startDate ?? today).getFullYear(), (startDate ?? today).getMonth(), 1)
   );
 
-  const startDate = draft.startDate;
-  const endDate = draft.endDate;
-  const dropOff = draft.dropOff ?? "09:00 AM";
-  const pickUp = draft.pickUp ?? "05:00 PM";
+  const dropOff = draft.dropOff;
+  const pickUp = draft.pickUp;
 
   const firstWeekday = (month.getDay() + 6) % 7;
 
@@ -65,34 +63,18 @@ export default function BookingDatesPage() {
           )
   );
 
-  const selectedLabel = startDate
-    ? `${displayDate(startDate)}${
-        endDate ? ` - ${displayDate(endDate)}` : ""
-      }`
-    : "Select dates";
-
-  const nightCount =
-    startDate && endDate
-      ? Math.max(
-          1,
-          Math.round(
-            (endDate.getTime() - startDate.getTime()) / 86400000
-          )
-        )
-      : 0;
-
   function selectDate(date: Date) {
     if (!startDate || endDate) {
-      setDraft({ startDate: date, endDate: null });
+      setDraft({ startDate: localDate(date), endDate: null });
       return;
     }
 
     if (date.getTime() < startDate.getTime()) {
-      setDraft({ startDate: date, endDate: null });
+      setDraft({ startDate: localDate(date), endDate: null });
       return;
     }
 
-    setDraft({ endDate: date });
+    setDraft({ endDate: localDate(date) });
   }
 
   function inRange(date: Date) {
@@ -192,15 +174,17 @@ export default function BookingDatesPage() {
                 endDate && key === dateKey(endDate)
               );
               const selected = isStart || isEnd;
+              const unavailable=availability.blocked.includes(localDate(date))||(availability.weekly.length>0&&!availability.weekly.some(rule=>rule.weekday===date.getDay()&&rule.is_available));
+              const past = localDate(date)<localDate(today);
 
               return (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => selectDate(date)}
+                  title={unavailable?"The sitter is unavailable on this date.":undefined} disabled={past||unavailable} onClick={() => selectDate(date)}
                   aria-pressed={selected}
                   aria-label={`${monthNames[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`}
-                  className={`relative my-1 h-10 text-[13px] sm:my-2 sm:h-12 ${
+                  className={`disabled:opacity-30 relative my-1 h-10 text-[13px] sm:my-2 sm:h-12 ${
                     inRange(date) ? "bg-[#fce4e1]" : ""
                   } ${isStart || index % 7 === 0 ? "rounded-l-full" : ""} ${
                     isEnd || index % 7 === 6 ? "rounded-r-full" : ""
@@ -220,7 +204,7 @@ export default function BookingDatesPage() {
             })}
           </div>
 
-          <div className="mt-5 grid gap-4 border-t border-[#efdcda] pt-5 sm:grid-cols-2">
+          <div className={(!overnight?"hidden ":"")+"mt-5 grid gap-4 border-t border-[#efdcda] pt-5 sm:grid-cols-2"}>
             <label className="text-[12px] text-[#776b6c]">
               Estimated Drop-off
 
@@ -233,9 +217,9 @@ export default function BookingDatesPage() {
                 }
                 className="block h-10 w-full rounded-[8px] border border-[#e6cfcd] bg-[#fff4f2] pl-9 pr-2 text-[12px] text-[#493d3e] outline-none focus:border-[#A13D3F] focus:ring-1 focus:ring-[#A13D3F]"
               >
-                <option>09:00 AM</option>
-                <option>10:00 AM</option>
-                <option>11:00 AM</option>
+                <option value="09:00">09:00 AM</option>
+                <option value="10:00">10:00 AM</option>
+                <option value="11:00">11:00 AM</option>
               </select>
               </span>
             </label>
@@ -252,13 +236,29 @@ export default function BookingDatesPage() {
                 }
                 className="block h-10 w-full rounded-[8px] border border-[#e6cfcd] bg-[#fff4f2] pl-9 pr-2 text-[12px] text-[#493d3e] outline-none focus:border-[#A13D3F] focus:ring-1 focus:ring-[#A13D3F]"
               >
-                <option>04:00 PM</option>
-                <option>05:00 PM</option>
-                <option>06:00 PM</option>
+                <option value="16:00">04:00 PM</option>
+                <option value="17:00">05:00 PM</option>
+                <option value="18:00">06:00 PM</option>
               </select>
               </span>
             </label>
           </div>
+        </div>
+
+        <div className="mt-4 grid gap-3">
+          {services.filter(service=>draft.serviceIds.includes(service.id)&&!["night","day"].includes(service.unit??"")).map(service=>{
+            const schedule=draft.schedules[service.id]??{date:draft.startDate??"",time:"09:00",duration:service.duration};
+            return <fieldset key={service.id} className="rounded-xl border border-[#e9cfcd] bg-white p-4">
+              <legend className="px-1 text-sm font-semibold">{service.name} appointment</legend>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="text-xs">Date<input type="date" min={draft.startDate??undefined} max={draft.endDate??draft.startDate??undefined} value={schedule.date} className="mt-1 w-full rounded border p-2" onChange={event=>setDraft({schedules:{...draft.schedules,[service.id]:{...schedule,date:event.target.value}}})}/></label>
+                <label className="text-xs">Start time<input type="time" value={schedule.time} className="mt-1 w-full rounded border p-2" onChange={event=>setDraft({schedules:{...draft.schedules,[service.id]:{...schedule,time:event.target.value}}})}/></label>
+                {service.unit==="hour"?<label className="text-xs">Hours<input type="number" min="1" max="12" value={schedule.duration/60} className="mt-1 w-full rounded border p-2" onChange={event=>setDraft({schedules:{...draft.schedules,[service.id]:{...schedule,duration:Number(event.target.value)*60}}})}/></label>:<p className="text-xs">{service.duration} minutes · one appointment</p>}
+              </div>
+              {!draft.schedules[service.id]&&<button type="button" className="mt-2 text-xs text-[#a13d3f] underline" onClick={()=>setDraft({schedules:{...draft.schedules,[service.id]:schedule}})}>Use this appointment</button>}
+            </fieldset>;
+          })}
+          {quoteError&&<p className="text-xs text-[#a13d3f]">{quoteError}</p>}
         </div>
 
         <div className="mt-8 flex items-center justify-between px-1">
@@ -270,20 +270,18 @@ export default function BookingDatesPage() {
           </Link>
 
           <div className="flex gap-3">
-            <Link
-              href="/owner/bookings/new/pet"
+            <BookingStepLink step="pet"
               className="rounded-[9px] border border-[#DCC0BF] px-5 py-3 text-[13px] text-[#A13D3F]"
             >
               ← Previous
-            </Link>
+            </BookingStepLink>
 
-            {startDate && endDate ? (
-              <Link
-                href="/owner/bookings/new/instructions"
+            {price ? (
+              <BookingStepLink step="instructions"
                 className="rounded-[9px] bg-[#A13D3F] px-6 py-3 text-[13px] font-bold text-white shadow-[0_5px_10px_rgba(161,61,63,.17)]"
               >
                 Next →
-              </Link>
+              </BookingStepLink>
             ) : (
               <span className="rounded-[9px] bg-[#e8c9c6] px-6 py-3 text-[13px] text-white">
                 Select a date
@@ -293,17 +291,7 @@ export default function BookingDatesPage() {
         </div>
       </section>
 
-      <BookingSummary
-        service="Boarding"
-        price="8,500.00"
-        unit="/ night"
-        dateLabel={selectedLabel}
-        nightsLabel={
-          nightCount
-            ? `${nightCount} Night${nightCount === 1 ? "" : "s"} Total`
-            : "Choose an end date"
-        }
-      />
+      <BookingSummary />
     </div>
   );
 }

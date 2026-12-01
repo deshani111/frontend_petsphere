@@ -2,8 +2,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import PetCard from "./pet-card";
 
 type PetItem = {
@@ -65,7 +65,7 @@ export default function PetsGrid({
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {pets.map((p) => (
           <PetCard
             key={p.id}
