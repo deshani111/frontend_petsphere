@@ -29,11 +29,7 @@ export default function SelectPetPage() {
                   type="button"
                   disabled={!pet.eligibility.eligible} aria-describedby={!pet.eligibility.eligible?"pet-reason-"+petId:undefined} aria-pressed={selected}
                   onClick={() => togglePet(petId)}
-<<<<<<< HEAD
                   className={`disabled:bg-[#f4f4f4] disabled:border-[#dedede] disabled:text-[#737373] disabled:cursor-not-allowed min-h-37.5 rounded-[11px] border bg-white p-3 text-center transition ${
-=======
-                  className={`min-h-[150px] rounded-[11px] border bg-white p-3 text-center transition ${
->>>>>>> origin/dev/chathurya1
                     selected
                       ? "border-[#A13D3F] ring-1 ring-[#A13D3F]"
                       : "border-[#f0dfdd] hover:border-[#DCC0BF]"
@@ -47,7 +43,7 @@ export default function SelectPetPage() {
                     />
                   ) : (
                     <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#fff0ef] text-xl">
-                      🐾
+                      ðŸ¾
                     </span>
                   )}
 
@@ -56,49 +52,34 @@ export default function SelectPetPage() {
                   </strong>
 
                   <span className="text-[10px] text-[#655a5b]">
-                    {pet.breed || pet.species || "Pet"}{pet.age!=null?" · "+pet.age+" years":""}
+                    {pet.breed || pet.species || "Pet"}{pet.age!=null?" Â· "+pet.age+" years":""}
                   </span>
 
                   {!pet.eligibility.eligible&&<p id={"pet-reason-"+petId} className="mt-2 text-[11px] leading-relaxed text-[#656565]">{pet.eligibility.reasonMessage}</p>}
                   {selected ? (
                     <span className="mt-1 block text-[9px] font-semibold text-[#A13D3F]">
-                      ✓ Selected
+                      âœ“ Selected
                     </span>
                   ) : null}
                 </button>
               );
             })}
 
-<<<<<<< HEAD
           {(
             <button type="button" onClick={()=>void addPet()}
               className="grid min-h-37.5 place-items-center rounded-[11px] border border-dashed border-[#e7b4ad] bg-white p-3 text-center text-sm text-[#A13D3F] transition hover:bg-[#fff8f7]"
-=======
-          {!isLoading && (
-            <Link
-              href="/owner/pets/add"
-              className="grid min-h-[150px] place-items-center rounded-[11px] border border-dashed border-[#e7b4ad] bg-white p-3 text-center text-sm text-[#A13D3F] transition hover:bg-[#fff8f7]"
->>>>>>> origin/dev/chathurya1
             >
               + Add another pet
             </button>
           )}
         </div>
 
-<<<<<<< HEAD
         {pets.length === 0 && (
             <p className="mt-3 text-sm text-[#7c7071]">
               You haven&apos;t added any pets yet.
               Add a pet before continuing.
             </p>
           )}
-=======
-        {!isLoading && pets.length === 0 && !error ? (
-          <p className="mt-3 text-sm text-[#7c7071]">
-            You haven&apos;t added any pets yet. Add a pet before continuing.
-          </p>
-        ) : null}
->>>>>>> origin/dev/chathurya1
 
         <div className="mt-4 flex items-center justify-between border-t border-[#efdcda] pt-3">
           <Link
@@ -112,14 +93,14 @@ export default function SelectPetPage() {
             <BookingStepLink
               className="rounded-lg border border-[#DCC0BF] px-3 py-2 text-sm text-[#A13D3F]"
             >
-              ← Previous
+              â† Previous
             </BookingStepLink>
 
             {draft.petIds.length ? (
               <BookingStepLink step="dates"
                 className="rounded-lg bg-[#A13D3F] px-4 py-2 text-sm font-bold text-white"
               >
-                Next →
+                Next â†’
               </BookingStepLink>
             ) : (
               <span className="pointer-events-none rounded-lg bg-[#e8c9c6] px-4 py-2 text-sm text-white">
