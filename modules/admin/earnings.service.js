@@ -116,6 +116,10 @@ function mapPaymentStatus(status) {
     return { key: "pending", label: "Pending" };
   }
 
+  if (status === "failed") {
+    return { key: "failed", label: "Failed" };
+  }
+
   if (status === "refunded") {
     return { key: "refunded", label: "Refunded" };
   }
@@ -146,6 +150,7 @@ function mapTransaction(payment) {
     sitterName,
     userInitials: getInitials(ownerName || sitterName),
     serviceType: booking?.service_type?.name || "Service",
+    bookingId: booking?.booking_id == null ? "" : toStringId(booking.booking_id),
     amount,
     amountLabel: formatCurrency(amount),
     platformFee,

@@ -1,3 +1,314 @@
+.shell {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  background: var(--ps-dashboard-page, #fff8f7);
+  color: var(--ps-color-text, #403537);
+  font-family: var(--admin-font-family, var(--ps-font-sans, sans-serif));
+  font-size: 14px;
+  line-height: 1.5;
+  transition: grid-template-columns 180ms ease;
+}
+
+.shellCollapsed {
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+
+.mobileSidebarBar {
+  display: none;
+}
+
+.mobileMenuButton {
+  display: none;
+}
+
+.sidebar {
+  z-index: 3;
+  position: sticky;
+  top: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100svh;
+  max-height: 100svh;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 20px 12px;
+  border-right: 1px solid #eedfe1;
+  background: #fff;
+  transition: width 180ms ease;
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #e4cfd1;
+}
+
+.sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.collapsed {
+  width: 100%;
+}
+
+.collapsed .sidebarHeader {
+  justify-content: center;
+  gap: 0;
+  padding: 0 8px;
+}
+
+.collapsed .brand {
+  display: none;
+}
+
+.collapsed .collapseButton {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+}
+
+.collapsed .navigation a,
+.collapsed .logoutButton {
+  justify-content: center;
+  gap: 12px;
+  padding: 0 12px;
+  font-size: 0;
+}
+
+.collapsed .navigationLabel,
+.collapsed .navigation a small,
+.collapsed .groupLabel {
+  display: none;
+}
+
+.collapsed .activeLink {
+  align-self: center;
+  width: 44px;
+  min-width: 44px;
+  gap: 0;
+  padding: 0;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.collapsed .activeLink > span {
+  margin-inline: auto;
+}
+
+.collapsed .activeLink::before {
+  display: none;
+}
+
+.sidebarHeader {
+  display: flex;
+  min-height: 45px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+.brand {
+  display: block;
+  width: 180px;
+  overflow: hidden;
+  color: var(--ps-color-primary, #a13d3f);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brandLogo {
+  display: block;
+  width: 180px;
+  height: auto;
+  max-width: none;
+}
+
+.collapseButton {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #6f6e78;
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.collapseButton:hover,
+.mobileMenuButton:hover {
+  background: #fff1f2;
+  color: #a13d3f;
+}
+
+.navigation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+  padding: 32px 0 0;
+}
+
+.navigationGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.groupLabel {
+  margin: 0 12px 4px;
+  color: #75686a;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.navigation a,
+.logoutButton {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: #403537;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+}
+
+.navigation a > span,
+.logoutButton > span {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  color: #75686a;
+}
+
+.navigation a > .navigationLabel {
+  display: block;
+  width: auto;
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+}
+
+.iconSvg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.navigation a:hover,
+.activeLink {
+  background: #fff1f2;
+  color: #a13d3f;
+}
+
+.activeLink {
+  position: relative;
+  background: #a13d3f;
+  color: #fff;
+}
+
+.activeLink::before {
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 2px;
+  border-radius: 0 999px 999px 0;
+  background: #fff;
+  content: "";
+}
+
+.navigation a.activeLink,
+.navigation a.activeLink:hover,
+.navigation a.activeLink:focus-visible {
+  background: #a13d3f;
+  color: #fff;
+}
+
+.navigation a.activeLink > span,
+.navigation a.activeLink .activeIcon,
+.navigation a.activeLink .activeLabel {
+  color: #fff;
+}
+
+.navigation a:hover > span,
+.logoutButton:hover > span {
+  color: #a13d3f;
+}
+
+.navigation a.activeLink > span,
+.navigation a.activeLink:hover > span,
+.navigation a.activeLink .activeIcon,
+.navigation a.activeLink:hover .activeIcon,
+.navigation a.activeLink .activeIcon svg,
+.navigation a.activeLink:hover .activeIcon svg,
+.navigation a.activeLink .activeLabel,
+.navigation a.activeLink:hover .activeLabel {
+  color: #fff;
+}
+
+.navigation a small {
+  min-width: 18px;
+  margin-left: auto;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: #a13d3f;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.navigation a.activeLink small,
+.navigation a.activeLink:hover small {
+  background: #fff;
+  color: #a13d3f;
+}
+
+.navigation a:focus-visible,
+.logoutButton:focus-visible,
+.notificationButton:focus-visible,
+.mobileMenuButton:focus-visible,
+.collapseButton:focus-visible,
+.backdrop:focus-visible {
+  outline: 2px solid #a13d3f;
+  outline-offset: 2px;
+}
+
+.logoutArea {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #eedfe1;
+}
+
+.logoutButton {
+  width: 100%;
+  cursor: pointer;
+}
+
+.logoutButton:hover {
+  background: #fff1f2;
+  color: #a13d3f;
+}
+
 .notificationItem {
   display: grid;
   gap: 5px;
@@ -75,7 +386,7 @@
 }
 .backdrop { display: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .shell, .shellCollapsed { display: block; }
   .mobileSidebarBar {
     display: flex;
@@ -89,6 +400,7 @@
   .mobileSidebarBar a { display: block; width: 160px; }
   .mobileSidebarBar img { display: block; width: 160px; height: auto; }
   .sidebar {
+    z-index: 50;
     position: fixed;
     inset: 0 auto 0 0;
     width: 268px;
@@ -103,8 +415,8 @@
   .menuOpen { transform: translateX(0); visibility: visible; }
   .backdrop {
     position: fixed;
-    z-index: 2;
-    inset: 64px 0 0;
+    z-index: 40;
+    inset: 0;
     display: block;
     width: 100%;
     border: 0;
