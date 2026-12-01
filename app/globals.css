@@ -142,6 +142,7 @@ button, input, select, textarea { font: inherit; }
 .ps-text-default { color:var(--ps-color-text); }
 .ps-text-muted { color:var(--ps-color-text-muted); }
 .ps-text-danger { color:var(--ps-color-danger); }
+.pet-card-delete:hover { background-color:var(--ps-color-danger); color:#fff; }
 .ps-surface-muted { background:var(--ps-color-surface-muted); }
 .ps-link { color:var(--ps-color-primary); font-weight:700; }
 .ps-link:hover { color:var(--ps-color-primary-hover); text-decoration:underline; text-underline-offset:3px; }

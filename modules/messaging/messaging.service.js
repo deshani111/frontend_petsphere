@@ -105,8 +105,24 @@ export async function sendSitterMessage(sitter, recipientValue, text) {
   if (!validMessage(text)) return { error: "Message must be between 1 and 2,000 characters.", status: 400 };
   if (!(await canSitterContact(sitter, userId))) return { error: "You can only message pet owners connected to your bookings.", status: 403 };
 
-  const message = await prisma.message.create({
-    data: { sender_id: sitter.user_id, receiver_id: userId, message_text: text.trim() },
+  const message = await prisma.$transaction(async (tx) => {
+    const owner = await tx.pet_owner.findUnique({
+      where: { user_id: userId },
+      select: { caregiver_messages_enabled: true },
+    });
+    const createdMessage = await tx.message.create({
+      data: { sender_id: sitter.user_id, receiver_id: userId, message_text: text.trim() },
+    });
+    if (owner?.caregiver_messages_enabled) {
+      await tx.notification.create({
+        data: {
+          user_id: userId,
+          type: "caregiver_message",
+          message: "You received a message from your caregiver.",
+        },
+      });
+    }
+    return createdMessage;
   });
   return { message: serialize(message) };
 }

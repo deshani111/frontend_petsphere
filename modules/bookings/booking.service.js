@@ -214,7 +214,7 @@ export async function updateSitterBookingStatus(sitterId, bookingId, nextStatus)
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.booking.findFirst({
       where: { booking_id: id, sitter_id: sitterId },
-      include: { pet: true, pet_owner: { include: { users: { select: { first_name: true, last_name: true, phone_number: true } } } }, service_type: true },
+      include: { pet: true, pet_owner: { include: { users: { select: { user_id: true, first_name: true, last_name: true, phone_number: true } } } }, service_type: true },
     }, { isolationLevel: "Serializable" });
     if (!existing) return { error: "Booking not found.", status: 404 };
     if (!BOOKING_TRANSITIONS[existing.status]?.includes(nextStatus)) {
@@ -237,13 +237,15 @@ export async function updateSitterBookingStatus(sitterId, bookingId, nextStatus)
       data: { status: nextStatus },
       include: bookingInclude,
     });
-    await tx.notification.create({
-      data: {
-        user_id: existing.owner_id,
-        type: "booking_status",
-        message: `Your booking has been ${nextStatus}.`,
-      },
-    });
+    if (existing.pet_owner.booking_updates_enabled) {
+      await tx.notification.create({
+        data: {
+          user_id: existing.pet_owner.users.user_id,
+          type: "booking_status",
+          message: `Your booking has been ${nextStatus}.`,
+        },
+      });
+    }
     return { booking: formatBooking(booking) };
   });
 

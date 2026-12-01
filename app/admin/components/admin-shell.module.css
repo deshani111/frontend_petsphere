@@ -1,17 +1,12 @@
 .shell {
   min-height: 100svh;
-  display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   background: var(--ps-dashboard-page);
   color: var(--ps-color-text);
   font-family: var(--admin-font-family, var(--ps-font-sans));
   font-size: 14px;
   line-height: 1.5;
-  transition: grid-template-columns 180ms ease;
-}
-
-.shellCollapsed {
-  grid-template-columns: 76px minmax(0, 1fr);
 }
 
 .mobileSidebarBar {
@@ -324,6 +319,7 @@
 
 .mainContent {
   min-width: 0;
+  flex: 1;
 }
 
 .topBar {
@@ -419,12 +415,14 @@
   display: none;
 }
 
+@media (min-width: 1024px) {
+  .shell {
+    flex-direction: row;
+  }
+}
+
 @media (max-width: 760px) {
   .shell {
-    display: block;
-  }
-
-  .shellCollapsed {
     display: block;
   }
 
