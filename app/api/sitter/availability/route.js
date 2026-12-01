@@ -39,7 +39,23 @@ export async function GET() {
   }
 
   const activeRows = await prisma.pet_sitter_service.findMany({
-    where: { sitter_id: sitter.sitter_id, is_active: true },
+    where: {
+      sitter_id: sitter.sitter_id,
+      is_active: true,
+      service_type: {
+        name: {
+          in: [
+            "Pet Sitting",
+            "Pet Boarding",
+            "Pet Training",
+            "Pet Grooming",
+            "Dog Walking",
+            "Training Session",
+            "Grooming Session",
+          ],
+        },
+      },
+    },
     include: { service_type: true },
     orderBy: { service_type_id: "asc" },
   });

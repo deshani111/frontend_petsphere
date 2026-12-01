@@ -4,18 +4,21 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
-  Camera,
-  ChevronRight,
-  Clock3,
+  CalendarCheck,
+  CheckCircle,
+  Clock,
   Edit3,
+  FileCheck,
   LockKeyhole,
   Mail,
   MapPin,
+  PawPrint,
   Phone,
   ShieldCheck,
-  Sparkles,
   Star,
   UserRound,
+  AlertCircle,
+  ExternalLink,
 } from "lucide-react";
 import styles from "./profile.module.css";
 import { ModalDialog } from "../../../components/shared/modal-dialog";
@@ -24,7 +27,7 @@ import { SkeletonPage } from "../../../components/shared/skeleton";
 const fallbackProfile = {
   fullName: "Your profile",
   professionalTitle: "Pet Sitter",
-  email: "Loading...",
+  email: "",
   phone: "",
   serviceArea: "",
   address: "",
@@ -66,7 +69,6 @@ export default function SitterProfilePage() {
         if (!response.ok) {
           throw new Error(body.error || body.message || "Unable to load your profile.");
         }
-
         return body.profile || body.data || body;
       })
       .then((result) => {
@@ -75,7 +77,9 @@ export default function SitterProfilePage() {
         }
       })
       .catch((err) => {
-        if (mounted && err.name !== "AbortError") setError(err.message || "Unable to load your profile.");
+        if (mounted && err.name !== "AbortError") {
+          setError(err.message || "Unable to load your profile.");
+        }
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -124,276 +128,464 @@ export default function SitterProfilePage() {
     }
   }
 
-  const completion = Math.max(0, Math.min(100, profile.stats?.profileCompleteness ?? 0));
-
   if (loading) return <SkeletonPage variant="profile" />;
+
+  const completion = Math.max(0, Math.min(100, profile.stats?.profileCompleteness ?? 0));
+  const isVerified = profile.isVerified || profile.verificationStatus === "Verified";
 
   return (
     <div className={styles.page}>
       <div className={styles.content}>
-        <div className={styles.topbar}>
-          <Link href="/sitter" className={styles.back} aria-label="Back to dashboard">
-            <ArrowLeft size={15} />
-          </Link>
-          <Link href="/sitter/Profile/edit" className={styles.editButton}>
-            <Edit3 size={13} />
-            Edit profile
-          </Link>
-        </div>
+        {/* Topbar Navigation */}
+        <header className={styles.topbar}>
+          <div className={styles.topbarLeft}>
+            <Link
+              href="/sitter"
+              className={styles.backBtn}
+              aria-label="Back to dashboard"
+              title="Back to dashboard"
+            >
+              <ArrowLeft size={16} />
+            </Link>
+            <h1 className={styles.topbarTitle}>Sitter Profile</h1>
+          </div>
 
-        <section className={styles.hero}>
-          <div className={styles.heroMain}>
-            <div className={styles.avatarShell}>
-              <Link href="/sitter/Profile/edit" className={styles.avatar} aria-label="Add or change profile picture">
-                {profile.profileImage ? <img className={styles.avatarImage} src={profile.profileImage} alt="" /> : <span>{initials(profile.fullName)}</span>}
-                <i>
-                  <Camera size={10} />
-                </i>
-              </Link>
+          <Link href="/sitter/Profile/edit" className={styles.editBtn}>
+            <Edit3 size={14} />
+            Edit Profile
+          </Link>
+        </header>
+
+        {error && (
+          <div className={styles.errorBanner} role="alert">
+            <AlertCircle size={16} />
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={retryProfile}
+              style={{
+                marginLeft: "auto",
+                background: "transparent",
+                border: "none",
+                color: "inherit",
+                fontWeight: 700,
+                textDecoration: "underline",
+                cursor: "pointer",
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Hero Card */}
+        <section className={styles.heroCard}>
+          <div className={styles.heroContent}>
+            <div className={styles.avatarWrapper}>
+              {profile.profileImage ? (
+                <img
+                  src={profile.profileImage}
+                  alt={profile.fullName}
+                  className={styles.avatarImg}
+                />
+              ) : (
+                <span className={styles.avatarFallback}>
+                  {initials(profile.fullName)}
+                </span>
+              )}
             </div>
 
-            <div className={styles.heroBody}>
-              <div className={styles.statusRow}>
-                <span className={profile.isVerified ? styles.verified : styles.pending}>
-                  <ShieldCheck size={10} />
-                  {profile.verificationStatus || "Pending"}
-                </span>
-                <span className={styles.ghostBadge}>
-                  <Sparkles size={10} />
-                  {profile.experienceYears ? `${profile.experienceYears}+ years` : "Profile active"}
+            <div className={styles.heroDetails}>
+              <div className={styles.heroNameRow}>
+                <h2 className={styles.heroName}>{profile.fullName}</h2>
+                <span
+                  className={`${styles.statusBadge} ${
+                    isVerified ? styles.statusVerified : styles.statusPending
+                  }`}
+                >
+                  <span className={styles.statusDot} />
+                  {isVerified ? "Verified Professional" : profile.verificationStatus || "Pending Verification"}
                 </span>
               </div>
 
-              <h1>{loading ? "Loading your profile..." : profile.fullName}</h1>
-              <p className={styles.subtitle}>{profile.professionalTitle || "Pet care professional"}</p>
+              <p className={styles.heroTitle}>
+                {profile.professionalTitle || "Pet Care Professional"}
+              </p>
 
               <div className={styles.metaRow}>
-                <span>
-                  <Mail size={11} />
+                <span className={styles.metaItem}>
+                  <MapPin size={14} className={styles.metaIcon} />
+                  {profile.serviceArea || "No service area set"}
+                </span>
+                <span className={styles.metaItem}>
+                  <Phone size={14} className={styles.metaIcon} />
+                  {profile.phone || "No phone number set"}
+                </span>
+                <span className={styles.metaItem}>
+                  <Mail size={14} className={styles.metaIcon} />
                   {profile.email || "No email set"}
                 </span>
-                <span>
-                  <Phone size={11} />
-                  {profile.phone || "No phone set"}
-                </span>
-                <span>
-                  <MapPin size={11} />
-                  {profile.serviceArea || "Add your city"}
-                </span>
-              </div>
-
-              <p className={styles.bio}>{profile.bio || "Add a short bio so pet owners understand your care style and experience."}</p>
-
-              <div className={styles.chips}>
-                {(profile.services || []).length ? (
-                  profile.services.map((service) => (
-                    <span key={service} className={styles.chip}>
-                      {service}
-                    </span>
-                  ))
-                ) : (
-                  <span className={styles.chipMuted}>No active services yet</span>
-                )}
               </div>
             </div>
           </div>
-
-          <aside className={styles.heroSide}>
-            <div className={styles.summaryCard}>
-              <div className={styles.summaryHead}>
-                <div>
-                  <small>Profile health</small>
-                  <strong>{completion}% complete</strong>
-                </div>
-                <div className={styles.summaryMetric}>
-                  <Star size={12} />
-                  {Number(profile.avgRating || 0).toFixed(1)}
-                </div>
-              </div>
-
-              <div className={styles.progressTrack} aria-hidden="true">
-                <span style={{ width: `${completion}%` }} />
-              </div>
-
-              <div className={styles.profileFacts}>
-                <div>
-                  <small>Active services</small>
-                  <strong>{profile.stats?.serviceCount ?? 0}</strong>
-                </div>
-                <div>
-                  <small>Documents</small>
-                  <strong>{profile.stats?.documentCount ?? 0}</strong>
-                </div>
-                <div>
-                  <small>Earnings</small>
-                  <strong>{money(profile.earningTotal)}</strong>
-                </div>
-              </div>
-
-              <button className={styles.preferenceToggle} onClick={toggleNotifications} disabled={savingPreference}>
-                <span>
-                  <b>Notifications</b>
-                  <small>{profile.notificationsEnabled ? "Enabled for bookings" : "Muted for bookings"}</small>
-                </span>
-                <i className={profile.notificationsEnabled ? styles.switchOn : styles.switchOff}>
-                  <em />
-                </i>
-              </button>
-
-              <Link href="/sitter/services" className={styles.inlineLink}>
-                Manage services
-                <ChevronRight size={12} />
-              </Link>
-            </div>
-          </aside>
         </section>
 
-        {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" onClick={retryProfile}>Try again</button></div>}
+        {/* KPI Metrics */}
+        <section className={styles.statsGrid} aria-label="Profile metrics">
+          <article className={styles.statCard}>
+            <div className={styles.statIconBox}>
+              <PawPrint size={18} />
+            </div>
+            <div className={styles.statTextBox}>
+              <span className={styles.statLabel}>Active Services</span>
+              <strong className={styles.statValue}>
+                {profile.stats?.serviceCount ?? (profile.services?.length || 0)}
+              </strong>
+            </div>
+          </article>
 
-        <section className={styles.columns}>
-          <div className={styles.leftColumn}>
+          <article className={styles.statCard}>
+            <div className={styles.statIconBox}>
+              <Clock size={18} />
+            </div>
+            <div className={styles.statTextBox}>
+              <span className={styles.statLabel}>Experience</span>
+              <strong className={styles.statValue}>
+                {profile.experienceYears ? `${profile.experienceYears}+ Years` : "Experienced"}
+              </strong>
+            </div>
+          </article>
+
+          <article className={styles.statCard}>
+            <div className={styles.statIconBox}>
+              <Star size={18} />
+            </div>
+            <div className={styles.statTextBox}>
+              <span className={styles.statLabel}>Client Rating</span>
+              <strong className={styles.statValue}>
+                {Number(profile.avgRating || 0).toFixed(1)} ★
+              </strong>
+            </div>
+          </article>
+
+          <article className={styles.statCard}>
+            <div className={styles.statIconBox}>
+              <CalendarCheck size={18} />
+            </div>
+            <div className={styles.statTextBox}>
+              <span className={styles.statLabel}>Total Earnings</span>
+              <strong className={styles.statValue}>
+                {money(profile.earningTotal)}
+              </strong>
+            </div>
+          </article>
+        </section>
+
+        {/* 2-Column Main Layout */}
+        <div className={styles.mainLayout}>
+          {/* Left Column */}
+          <div className={styles.leftCol}>
+            {/* About / Bio Panel */}
             <section className={styles.panel}>
-              <PanelHeader
-                icon={<UserRound size={13} />}
-                title="Professional details"
-                text="The contact and location data shown to pet parents."
-              />
+              <div className={styles.panelHead}>
+                <div className={styles.panelTitleWrap}>
+                  <div className={styles.panelIcon}>
+                    <UserRound size={16} />
+                  </div>
+                  <div>
+                    <h3 className={styles.panelTitle}>About & Bio</h3>
+                    <p className={styles.panelSubtitle}>Your introduction visible to pet parents</p>
+                  </div>
+                </div>
+                <Link href="/sitter/Profile/edit" className={styles.panelLink}>
+                  Edit
+                </Link>
+              </div>
 
-              <div className={styles.detailGrid}>
-                <DetailCard label="Phone number" value={profile.phone || "Not set"} />
-                <DetailCard label="City / service area" value={profile.serviceArea || "Not set"} />
-                <DetailCard label="Address" value={profile.address || "Not set"} fullWidth />
-                <DetailCard label="Professional title" value={profile.professionalTitle || "Pet Sitter"} />
-                <DetailCard label="Average rating" value={Number(profile.avgRating || 0).toFixed(1)} />
-                <DetailCard label="Experience" value={profile.experienceYears ? `${profile.experienceYears} years` : "Add experience"} />
+              <p className={styles.bioText}>
+                {profile.bio || "Add a bio describing your experience, routine, and care approach so pet owners get to know you."}
+              </p>
+            </section>
+
+            {/* Active Services Panel */}
+            <section className={styles.panel}>
+              <div className={styles.panelHead}>
+                <div className={styles.panelTitleWrap}>
+                  <div className={styles.panelIcon}>
+                    <PawPrint size={16} />
+                  </div>
+                  <div>
+                    <h3 className={styles.panelTitle}>Services Offered</h3>
+                    <p className={styles.panelSubtitle}>Types of pet care you currently provide</p>
+                  </div>
+                </div>
+                <Link href="/sitter/services" className={styles.panelLink}>
+                  Manage Services <ExternalLink size={12} />
+                </Link>
+              </div>
+
+              {(profile.services || []).length > 0 ? (
+                <div className={styles.tagsContainer}>
+                  {profile.services.map((service) => (
+                    <span key={service} className={styles.serviceTag}>
+                      {service}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p style={{ margin: 0, fontSize: 13, color: "#7a6e70" }}>
+                  No services listed yet. Visit Manage Services to configure offerings.
+                </p>
+              )}
+            </section>
+
+            {/* Contact & Location Details */}
+            <section className={styles.panel}>
+              <div className={styles.panelHead}>
+                <div className={styles.panelTitleWrap}>
+                  <div className={styles.panelIcon}>
+                    <MapPin size={16} />
+                  </div>
+                  <div>
+                    <h3 className={styles.panelTitle}>Contact & Location</h3>
+                    <p className={styles.panelSubtitle}>Address and reachability details</p>
+                  </div>
+                </div>
+                <Link href="/sitter/Profile/edit" className={styles.panelLink}>
+                  Edit
+                </Link>
+              </div>
+
+              <div className={styles.detailsGrid}>
+                <div className={styles.detailItem}>
+                  <p className={styles.detailLabel}>Phone Number</p>
+                  <p className={styles.detailValue}>{profile.phone || "Not set"}</p>
+                </div>
+
+                <div className={styles.detailItem}>
+                  <p className={styles.detailLabel}>Email Address</p>
+                  <p className={styles.detailValue}>{profile.email || "Not set"}</p>
+                </div>
+
+                <div className={styles.detailItem}>
+                  <p className={styles.detailLabel}>City / Service Area</p>
+                  <p className={styles.detailValue}>{profile.serviceArea || "Not set"}</p>
+                </div>
+
+                <div className={styles.detailItem}>
+                  <p className={styles.detailLabel}>Physical Address</p>
+                  <p className={styles.detailValue}>{profile.address || "Not set"}</p>
+                </div>
               </div>
             </section>
 
+            {/* Identity Verification Documents */}
             <section className={styles.panel}>
-              <PanelHeader
-                icon={<LockKeyhole size={13} />}
-                title="Identity verification"
-                text="Verified documents are pulled from your secure profile storage."
-              />
+              <div className={styles.panelHead}>
+                <div className={styles.panelTitleWrap}>
+                  <div className={styles.panelIcon}>
+                    <ShieldCheck size={16} />
+                  </div>
+                  <div>
+                    <h3 className={styles.panelTitle}>Identity Verification Documents</h3>
+                    <p className={styles.panelSubtitle}>Credentials uploaded for PetSphere sitter accreditation</p>
+                  </div>
+                </div>
+                <Link href="/sitter/Profile/edit" className={styles.panelLink}>
+                  Upload Documents
+                </Link>
+              </div>
 
-              <div className={styles.documents}>
-                {(profile.documents || []).length ? (
-                  profile.documents.map((document) => (
+              <div className={styles.documentsGrid}>
+                {["nic_front", "nic_back", "selfie_with_nic"].map((docType) => {
+                  const doc = (profile.documents || []).find((d) => d.type === docType);
+                  const hasUrl = Boolean(doc?.url);
+
+                  return (
                     <button
-                      key={document.type}
+                      key={docType}
                       type="button"
-                      className={styles.documentCard}
-                      onClick={() => setSelectedDocument(document)}
+                      className={styles.docItem}
+                      onClick={() => doc && setSelectedDocument(doc)}
+                      disabled={!hasUrl}
                     >
-                      <div className={styles.documentPreview}>
-                        {document.url ? (
-                          <img src={document.url} alt={`${document.type} preview`} />
+                      <div className={styles.docThumbWrap}>
+                        {hasUrl ? (
+                          <img
+                            src={doc.url}
+                            alt={`${labelFromType(docType)} thumbnail`}
+                            className={styles.docThumb}
+                          />
                         ) : (
-                          <div className={styles.documentEmpty}>
-                            <ShieldCheck size={14} />
-                            <span>Pending</span>
+                          <div className={styles.docEmptyThumb}>
+                            <FileCheck size={18} />
+                            <span>Pending Upload</span>
                           </div>
                         )}
                       </div>
-                      <div className={styles.documentMeta}>
-                        <strong>{labelFromType(document.type)}</strong>
-                        <small>{document.submittedAt ? new Date(document.submittedAt).toLocaleDateString() : "No date available"}</small>
+                      <div className={styles.docMeta}>
+                        <p className={styles.docTitle}>{labelFromType(docType)}</p>
+                        <p className={styles.docDate}>
+                          {hasUrl
+                            ? doc.submittedAt
+                              ? new Date(doc.submittedAt).toLocaleDateString("en-LK")
+                              : "Uploaded"
+                            : "Not provided"}
+                        </p>
                       </div>
                     </button>
-                  ))
-                ) : (
-                  <div className={styles.emptyState}>
-                    <ShieldCheck size={16} />
-                    <div>
-                      <strong>No verification documents yet</strong>
-                      <p>Use the edit screen to upload identity documents and complete verification.</p>
-                    </div>
-                  </div>
-                )}
+                  );
+                })}
               </div>
             </section>
           </div>
 
-          <aside className={styles.rightColumn}>
+          {/* Right Column */}
+          <div className={styles.rightCol}>
+            {/* Profile Completeness Card */}
             <section className={styles.panel}>
-              <PanelHeader
-                icon={<Clock3 size={13} />}
-                title="Account snapshot"
-                text="A quick view of the state of your sitter profile."
-              />
-
-              <div className={styles.snapshotList}>
-                <SnapshotRow label="Verification" value={profile.verificationStatus || "Pending"} />
-                <SnapshotRow label="Documents ready" value={`${profile.stats?.documentCount ?? 0}/3`} />
-                <SnapshotRow label="Profile completeness" value={`${completion}%`} />
-                <SnapshotRow label="Verification completion" value={`${profile.stats?.verificationCompletion ?? 0}%`} />
+              <div className={styles.healthHeader}>
+                <span className={styles.healthTitle}>Profile Completeness</span>
+                <span className={styles.healthPercent}>{completion}%</span>
               </div>
 
-              <div className={styles.trustCard}>
-                <ShieldCheck size={18} />
-                <div>
-                  <strong>Trust &amp; safety</strong>
-                  <p>
-                    Your profile data and identity documents are protected and only surfaced to authorized reviewers.
-                  </p>
+              <div className={styles.progressBarTrack} aria-hidden="true">
+                <div
+                  className={styles.progressBarFill}
+                  style={{ width: `${completion}%` }}
+                />
+              </div>
+
+              <div className={styles.checklist}>
+                <div className={styles.checkItem}>
+                  <CheckCircle
+                    size={15}
+                    className={
+                      profile.profileImage ? styles.checkIconDone : styles.checkIconPending
+                    }
+                  />
+                  <span>Profile Photo</span>
+                </div>
+                <div className={styles.checkItem}>
+                  <CheckCircle
+                    size={15}
+                    className={profile.bio ? styles.checkIconDone : styles.checkIconPending}
+                  />
+                  <span>Bio & Care Style</span>
+                </div>
+                <div className={styles.checkItem}>
+                  <CheckCircle
+                    size={15}
+                    className={
+                      profile.phone && profile.serviceArea
+                        ? styles.checkIconDone
+                        : styles.checkIconPending
+                    }
+                  />
+                  <span>Contact & Area</span>
+                </div>
+                <div className={styles.checkItem}>
+                  <CheckCircle
+                    size={15}
+                    className={
+                      (profile.documents || []).length >= 3
+                        ? styles.checkIconDone
+                        : styles.checkIconPending
+                    }
+                  />
+                  <span>Verification Documents</span>
+                </div>
+                <div className={styles.checkItem}>
+                  <CheckCircle
+                    size={15}
+                    className={
+                      (profile.services || []).length > 0
+                        ? styles.checkIconDone
+                        : styles.checkIconPending
+                    }
+                  />
+                  <span>Active Services Configured</span>
                 </div>
               </div>
             </section>
 
+            {/* Notifications Preferences */}
             <section className={styles.panel}>
-              <PanelHeader
-                icon={<Mail size={13} />}
-                title="Preferred contact"
-                text="This is what owners use when they need to reach you quickly."
-              />
+              <div className={styles.panelHead}>
+                <h3 className={styles.panelTitle}>Preferences</h3>
+              </div>
 
-              <div className={styles.contactCard}>
-                <strong>{profile.email || "No email set"}</strong>
-                <p>{profile.phone || "No phone number available"}</p>
-                <Link href="/sitter/Profile/edit" className={styles.contactLink}>
-                  Review profile fields
-                </Link>
+              <div
+                className={styles.toggleCard}
+                onClick={toggleNotifications}
+                role="switch"
+                aria-checked={profile.notificationsEnabled}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggleNotifications();
+                  }
+                }}
+              >
+                <div className={styles.toggleInfo}>
+                  <span className={styles.toggleTitle}>Booking Alerts</span>
+                  <span className={styles.toggleDesc}>
+                    {profile.notificationsEnabled
+                      ? "Notifications enabled for bookings"
+                      : "Notifications muted"}
+                  </span>
+                </div>
+                <div
+                  className={`${styles.toggleTrack} ${
+                    profile.notificationsEnabled ? styles.toggleActive : ""
+                  }`}
+                >
+                  <div className={styles.toggleThumb} />
+                </div>
               </div>
             </section>
-          </aside>
-        </section>
-      </div>
 
-      <ModalDialog open={Boolean(selectedDocument)} title={selectedDocument ? labelFromType(selectedDocument.type) : "Document preview"} onClose={() => setSelectedDocument(null)}>
-        {selectedDocument ? <><p>{selectedDocument.submittedAt ? `Submitted ${new Date(selectedDocument.submittedAt).toLocaleDateString()}` : "Document preview"}</p><div className={styles.modalPreview}>{selectedDocument.url ? <img src={selectedDocument.url} alt={`${selectedDocument.type} preview`} /> : <ShieldCheck size={30} />}</div></> : null}
-      </ModalDialog>
-    </div>
-  );
-}
-
-function PanelHeader({ icon, title, text }) {
-  return (
-    <div className={styles.panelHead}>
-      <div className={styles.panelTitle}>
-        <span>{icon}</span>
-        <div>
-          <h2>{title}</h2>
-          <p>{text}</p>
+            {/* Trust & Safety Note */}
+            <div className={styles.trustNote}>
+              <LockKeyhole size={16} className={styles.trustIcon} />
+              <div>
+                <strong>Secure Credential Storage</strong>
+                <p style={{ margin: "4px 0 0" }}>
+                  Your identity documents and private contact records are encrypted and only accessible to authorized PetSphere administrators.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  );
-}
 
-function DetailCard({ label, value, fullWidth = false }) {
-  return (
-    <div className={`${styles.detailCard} ${fullWidth ? styles.fullWidth : ""}`}>
-      <small>{label}</small>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
-function SnapshotRow({ label, value }) {
-  return (
-    <div className={styles.snapshotRow}>
-      <span>{label}</span>
-      <strong>{value}</strong>
+      {/* Modal Dialog for Document Inspection */}
+      <ModalDialog
+        open={Boolean(selectedDocument)}
+        title={selectedDocument ? labelFromType(selectedDocument.type) : "Document Preview"}
+        onClose={() => setSelectedDocument(null)}
+      >
+        {selectedDocument && (
+          <div>
+            <p style={{ margin: "0 0 12px", fontSize: 13, color: "#6a5d5f" }}>
+              {selectedDocument.submittedAt
+                ? `Submitted on ${new Date(selectedDocument.submittedAt).toLocaleDateString("en-LK", { dateStyle: "long" })}`
+                : "Submitted verification document"}
+            </p>
+            <div className={styles.modalPreview}>
+              {selectedDocument.url ? (
+                <img
+                  src={selectedDocument.url}
+                  alt={`${labelFromType(selectedDocument.type)} full view`}
+                />
+              ) : (
+                <p>No preview available.</p>
+              )}
+            </div>
+          </div>
+        )}
+      </ModalDialog>
     </div>
   );
 }

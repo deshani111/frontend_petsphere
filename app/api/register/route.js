@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import {
   DatabaseConnectionError,
@@ -9,40 +10,13 @@ import {
   sendVerificationEmail,
 } from "../../../modules/auth/email.service";
 import { issueEmailVerificationToken } from "../../../modules/auth/verification.service";
-
-const roleMap = {
-  owner: "pet_owner",
-  sitter: "pet_sitter",
-  pet_owner: "pet_owner",
-  pet_sitter: "pet_sitter",
-};
-
-function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
-
-function isValidPhoneNumber(phoneNumber) {
-  return /^[+0-9()\-\s]{8,20}$/.test(phoneNumber);
-}
-
-function isValidPassword(password) {
-  return (
-    password.length >= 8 &&
-    password.length <= 16 &&
-    /[A-Z]/.test(password) &&
-    /[a-z]/.test(password) &&
-    /[^A-Za-z0-9\s]/.test(password)
-  );
-}
-
-function isPasswordSameAsEmail(password, email) {
-  return password.trim().toLowerCase() === email;
-}
-
-function normalizeRole(role) {
-  const normalizedRole = role.toLowerCase();
-  return roleMap[normalizedRole] || "";
-}
+import {
+  isValidEmail,
+  isValidPhoneNumber,
+  isValidPassword,
+  isPasswordSameAsEmail,
+  normalizeRole,
+} from "../../../modules/auth/auth.validation";
 
 export async function POST(request) {
   let body;
@@ -90,7 +64,6 @@ export async function POST(request) {
     typeof body.confirmPassword === "string"
       ? body.confirmPassword
       : "";
-
 
   if (!role) {
     return NextResponse.json(
@@ -157,7 +130,6 @@ export async function POST(request) {
     );
   }
 
-
   try {
     const account = await registerAccount({
       role,
@@ -196,29 +168,21 @@ export async function POST(request) {
         status: verificationEmailSent ? 201 : 202,
       }
     );
-
-
   } catch (error) {
-
     if (error instanceof DatabaseConnectionError) {
       return NextResponse.json(
         {
-          message: "The database is temporarily unavailable. Please try again in a few moments.",
+          message:
+            "The database is temporarily unavailable. Please try again in a few moments.",
         },
-        {
-          status: 503,
-        }
+        { status: 503 }
       );
     }
 
     if (error instanceof RegistrationConflictError) {
       return NextResponse.json(
-        {
-          message: error.message,
-        },
-        {
-          status: 409,
-        }
+        { message: error.message },
+        { status: 409 }
       );
     }
 
@@ -226,6 +190,7 @@ export async function POST(request) {
       const conflictingFields = Array.isArray(error.meta?.target)
         ? error.meta.target
         : [String(error.meta?.target || "")];
+
       const message = conflictingFields.some((field) =>
         String(field).includes("phone_number")
       )
@@ -238,12 +203,8 @@ export async function POST(request) {
     console.error("Registration failed:", error);
 
     return NextResponse.json(
-      {
-        message: "Could not create account. Please try again.",
-      },
-      {
-        status: 500,
-      }
+      { message: "Could not create account. Please try again." },
+      { status: 500 }
     );
   }
 }

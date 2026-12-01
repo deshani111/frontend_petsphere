@@ -242,36 +242,30 @@ export default function MyServicesPage() {
   return (
     <div className={styles.page}>
       <main className={styles.content}>
-        <header className={styles.hero}>
-          <div className={styles.heroCopy}>
-            <p className={styles.eyebrow}>Your offerings</p>
-            <h1>My Services</h1>
-            <p className={styles.subtitle}>
-              Choose the care you provide and set a clear price for every session.
+        <header className={styles.headerBar}>
+          <div className={styles.headerLeft}>
+            <div className={styles.titleRow}>
+              <h1 className={styles.headerTitle}>My Services</h1>
+              <span className={styles.activeBadge}>
+                <span className={styles.badgeDot} />
+                {selectedCount} {selectedCount === 1 ? "service" : "services"} active
+              </span>
+            </div>
+            <p className={styles.headerSubtitle}>
+              Activate the services you offer and set your standard price per session.
             </p>
           </div>
-          <div className={styles.summary} aria-label={`${selectedCount} active services`}>
-            <span className={styles.summaryIcon}>
-              <PawPrint size={18} />
-            </span>
-            <strong>{selectedCount}</strong>
-            <span>active services</span>
+
+          <div className={styles.headerActions}>
+            <Link
+              href="/sitter/services/availability"
+              className={styles.availabilityBtn}
+            >
+              <CalendarDays size={15} />
+              Manage Availability
+            </Link>
           </div>
         </header>
-
-        <div className={styles.utilityRow}>
-          <div>
-            <h2>Services you offer</h2>
-            <p>Turn on a service to add or update its price per session.</p>
-          </div>
-          <Link
-            href="/sitter/services/availability"
-            className={styles.availabilityLink}
-          >
-            <CalendarDays size={16} />
-            Manage availability
-          </Link>
-        </div>
 
         {error && (
           <div className={styles.alertError} role="alert">
@@ -344,15 +338,6 @@ export default function MyServicesPage() {
           </section>
         )}
 
-        <footer className={styles.footer}>
-          <div>
-            <strong>{selectedCount} services active</strong>
-            <span>Prices are shown per one session.</span>
-          </div>
-          <span className={styles.footerNote}>
-            Updates are saved as you manage each service.
-          </span>
-        </footer>
       </main>
 
       {modal && (

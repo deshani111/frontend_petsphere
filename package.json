@@ -19,7 +19,9 @@
     "db:seed-blogs": "node --env-file=.env prisma/seed-blog-posts.js",
     "db:verify-admin": "node --env-file=.env prisma/verify-admin.js",
     "postinstall": "prisma generate",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@getbrevo/brevo": "^6.0.2",
@@ -48,6 +50,7 @@
     "eslint-config-next": "16.4.6",
     "prisma": "^7.10.1",
     "tailwindcss": "^4.3.3",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
   }
 }
