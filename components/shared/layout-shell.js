@@ -27,6 +27,9 @@ function LayoutShellContent({
     pathname.startsWith("/marketplace/");
 
   const hideChrome =
+    pathname === "/design-preview/bookings" ||
+    pathname.startsWith("/design-preview/payments") ||
+    pathname.startsWith("/design-preview/booking-form") ||
     pathname.startsWith("/sitter") ||
     pathname.startsWith("/admin") ||
     hideMarketplaceNavigation;

@@ -1,69 +1,26 @@
 "use client";
-
-import Link from "next/link";
-import { useMemo, useState } from "react";
-
-type BookingRow = {
-  id: string;
-  sitter: string;
-  pet: string;
-  service: string;
-  dates: string;
-  status: string;
-  amount: string;
-};
-
-const filters = ["All", "Upcoming", "In Progress", "Completed", "Cancelled"];
-
-export function BookingTable({ bookings }: { bookings: BookingRow[] }) {
-  const [activeFilter, setActiveFilter] = useState("All");
-  const filteredBookings = useMemo(
-    () =>
-      activeFilter === "All"
-        ? bookings
-        : bookings.filter((booking) => booking.status.toLowerCase() === activeFilter.toLowerCase()),
-    [activeFilter, bookings],
-  );
-
-  return (
-    <>
-      <div className="mb-4 flex flex-wrap gap-2" aria-label="Booking filters">
-        {filters.map((filter) => (
-          <button
-            key={filter}
-            type="button"
-            onClick={() => setActiveFilter(filter)}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-              activeFilter === filter
-                ? "bg-[#ab3d42] text-white"
-                : "border border-[#ead7d5] bg-white text-[#705e60] hover:bg-[#fff4f2]"
-            }`}
-          >
-            {filter}
-          </button>
-        ))}
-      </div>
-
-      <div className="overflow-x-auto rounded-xl border border-[#efdddd] bg-white">
-        <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-          <thead className="bg-[#fff5f4] text-xs uppercase tracking-wider text-[#705e60]">
-            <tr><th className="px-4 py-3">Sitter</th><th className="px-4 py-3">Pet</th><th className="px-4 py-3">Service</th><th className="px-4 py-3">Dates</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Amount</th></tr>
-          </thead>
-          <tbody className="divide-y divide-[#f3e9e7]">
-            {filteredBookings.map((booking) => (
-              <tr key={booking.id} className="transition hover:bg-[#fffafa]">
-                <td className="px-4 py-4 font-medium"><Link href={`/owner/bookings/${booking.id}`} className="block hover:text-[#ab3d42]">{booking.sitter}</Link></td>
-                <td className="px-4 py-4"><Link href={`/owner/bookings/${booking.id}`} className="block">{booking.pet}</Link></td>
-                <td className="px-4 py-4"><Link href={`/owner/bookings/${booking.id}`} className="block">{booking.service}</Link></td>
-                <td className="px-4 py-4"><Link href={`/owner/bookings/${booking.id}`} className="block">{booking.dates}</Link></td>
-                <td className="px-4 py-4"><Link href={`/owner/bookings/${booking.id}`} className="block"><span className="rounded-full bg-[#fff0ef] px-3 py-1 text-xs font-semibold text-[#ab3d42]">{booking.status}</span></Link></td>
-                <td className="px-4 py-4 text-right font-semibold"><Link href={`/owner/bookings/${booking.id}`} className="block">{booking.amount}</Link></td>
-              </tr>
-            ))}
-            {filteredBookings.length === 0 ? <tr><td colSpan={6} className="px-4 py-12 text-center text-[#887c7d]">No {activeFilter.toLowerCase()} bookings found.</td></tr> : null}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
+import Link from 'next/link';
+import {BookingStatusBadge} from '../../../../components/bookings/booking-status-badge';
+import {useMemo,useState} from 'react';
+import {ArrowUpRight,CalendarDays,ChevronLeft,ChevronRight,Clock3,PawPrint,Plus,ReceiptText,Search,X} from 'lucide-react';
+import styles from '../payments/payments.module.css';
+import local from './bookings-list.module.css';
+export type BookingRow={id:string;sitter:string;pet:string;service:string;dates:string;status:string;amount:string};
+const labels:Record<string,string>={pending:'Pending',confirmed:'Confirmed',in_progress:'In progress',completed:'Completed',cancelled:'Cancelled',rejected:'Rejected'};
+const filters=['All','Pending','Confirmed','In progress','Completed','Rejected','Cancelled'];
+export function BookingTable({bookings}:{bookings:BookingRow[]}){
+ const [filter,setFilter]=useState('All'),[search,setSearch]=useState(''),[page,setPage]=useState(1);
+ const filtered=useMemo(()=>bookings.filter(b=>(filter==='All'||(labels[b.status]??b.status)===filter)&&[b.id,b.sitter,b.pet,b.service].join(' ').toLowerCase().includes(search.trim().toLowerCase())),[bookings,filter,search]);
+ const pages=Math.max(1,Math.ceil(filtered.length/6)),current=Math.min(page,pages),rows=filtered.slice((current-1)*6,current*6);
+ const count=(statuses:string[])=>bookings.filter(b=>statuses.includes(b.status)).length;
+ return <main className={styles.page}>
+  <header className={styles.heading}><div><p className={styles.eyebrow}>THEIR CARE, ALL IN ONE PLACE</p><h1>My bookings</h1><p className={styles.subtitle}>From the first hello to a happy homecoming.</p></div><div className={styles.actions}><Link href="/owner/payments" className={styles.outline}><ReceiptText size={14}/> Payment history</Link><Link href="/owner/bookings/new" className={styles.primary}><Plus size={15}/> New booking</Link></div></header>
+  <div className={styles.stats}>{[{label:'All bookings',value:bookings.length,caption:'Your complete care history',icon:PawPrint,tone:'rose'},{label:'Confirmed & ongoing',value:count(['confirmed','in_progress']),caption:'Accepted stays and appointments',icon:CalendarDays,tone:'green'},{label:'Awaiting a response',value:count(['pending']),caption:'Requests sent to your sitters',icon:Clock3,tone:'amber'}].map(({label,value,caption,icon:Icon,tone})=><section key={label} className={`${styles.stat} ${tone==='rose'?styles.featuredStat:''}`}><span className={`${styles.statIcon} ${styles[tone]}`}><Icon size={20}/></span><div><p>{label}</p><strong>{value.toString().padStart(2,'0')}</strong><small>{caption}</small></div></section>)}</div>
+  <section className={`${styles.card} ${styles.historyCard}`} aria-label="Your bookings"><div className={styles.toolbar}><div><h2>Your care plans <span>{bookings.length}</span></h2><p>Track requests, check details, and keep in touch.</p></div><label className={styles.search}><Search size={15}/><input aria-label="Search bookings" placeholder="Search sitter, pet or booking" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></label></div>
+   <div className={styles.quickFilters} aria-label="Booking filters">{filters.map(value=><button key={value} className={filter===value?styles.activeFilter:''} aria-pressed={filter===value} onClick={()=>{setFilter(value);setPage(1);}}>{value==='All'?'All bookings':value}<span>{value==='All'?bookings.length:bookings.filter(b=>(labels[b.status]??b.status)===value).length}</span></button>)}{(search||filter!=='All')&&<button className={styles.clearFilter} onClick={()=>{setFilter('All');setSearch('');setPage(1);}}><X size={12}/> Clear filters</button>}</div>
+   {!!rows.length&&<div className={styles.tableWrap}><table className={`${styles.table} ${styles.historyTable} ${local.table}`}><thead><tr><th>Booking / sitter</th><th>Your companions & care</th><th>Care dates</th><th>Amount</th><th>Status</th><th className={styles.last}>Details</th></tr></thead><tbody>{rows.map(b=><tr key={b.id} className={styles.clickableRow}><td><div className={styles.paymentCell}><span className={styles.receiptIcon}><CalendarDays size={18}/></span><div><Link className={`${styles.description} ${styles.stretchedLink}`} href={'/owner/bookings/'+b.id}>{b.sitter}</Link><small>Booking #{b.id}</small></div></div></td><td data-label="Companions & care"><span className={local.pets}><PawPrint size={12}/>{b.pet}</span><small className={local.service}>{b.service}</small></td><td data-label="Care dates"><span className={local.dates}>{b.dates}</span></td><td data-label="Amount" className={styles.amount}>{b.amount}</td><td><BookingStatusBadge status={b.status} label={labels[b.status]??b.status}/></td><td className={styles.last}><Link className={styles.invoiceLink} href={'/owner/bookings/'+b.id} aria-label={'View booking '+b.id}>View <ArrowUpRight size={13}/></Link></td></tr>)}</tbody></table></div>}
+   {!rows.length&&<div className={styles.empty}><span><PawPrint size={26}/></span><h3>{bookings.length?'No matching care plans':'A little care starts here'}</h3><p>{bookings.length?'Try another search or choose a different booking status.':'Find a sitter and plan your companion’s next stay, walk, or appointment.'}</p>{!bookings.length&&<Link href="/owner/bookings/new">Find your next sitter <ArrowUpRight size={14}/></Link>}</div>}
+   <footer className={styles.pagination}><span>{filtered.length?`${(current-1)*6+1}–${Math.min(current*6,filtered.length)} of ${filtered.length}`:'0'} bookings</span><div><button aria-label="Previous page" disabled={current===1} onClick={()=>setPage(current-1)}><ChevronLeft size={15}/></button><span>Page {current} of {pages}</span><button aria-label="Next page" disabled={current===pages} onClick={()=>setPage(current+1)}><ChevronRight size={15}/></button></div></footer>
+  </section>
+ </main>;
 }

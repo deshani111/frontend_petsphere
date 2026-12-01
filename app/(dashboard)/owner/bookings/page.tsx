@@ -1,9 +1,10 @@
 
-import Link from "next/link";
+import { BookingRefresh } from "../../../../components/bookings/booking-refresh";
 import { prisma } from "../../../../lib/prisma";
 import { getCurrentSession } from "../../../../lib/session";
-import { bookings as decoyBookings } from "../../../../lib/mock-bookings";
+
 import { BookingTable } from "./booking-table";
+import Link from "next/link";
 
 function formatDate(date: Date | null) {
   return date
@@ -11,6 +12,7 @@ function formatDate(date: Date | null) {
         month: "short",
         day: "numeric",
         year: "numeric",
+        timeZone: "Asia/Colombo",
       }).format(date)
     : "Not scheduled";
 }
@@ -36,6 +38,8 @@ export default async function OwnerBookingsPage() {
                   start_date: true,
                   end_date: true,
                   total_amount: true,
+                  booking_pets:{select:{pet:{select:{pet_name:true}}}},
+                  booking_services:{select:{service_name:true}},
                   pet: { select: { pet_name: true } },
                   service_type: { select: { name: true } },
                   pet_sitter: {
@@ -63,29 +67,21 @@ export default async function OwnerBookingsPage() {
     sitter: booking.pet_sitter
       ? `${booking.pet_sitter.users.first_name} ${booking.pet_sitter.users.last_name}`
       : "Awaiting sitter",
-    pet: booking.pet.pet_name,
-    service: booking.service_type?.name || "Pet care",
+    pet: booking.booking_pets.length ? booking.booking_pets.map(item=>item.pet.pet_name).join(", ") : booking.pet.pet_name,
+    service: booking.booking_services.length ? booking.booking_services.map(item=>item.service_name).join(", ") : booking.service_type?.name || "Pet care",
     dates: `${formatDate(booking.start_date)}${
       booking.end_date ? ` – ${formatDate(booking.end_date)}` : ""
     }`,
     status: booking.status,
     amount: booking.total_amount
-      ? `Rs. ${booking.total_amount.toString()}`
-      : "Pending",
-  }));
-
-  const demoBookings = decoyBookings.slice(0, 4).map((booking) => ({
-    id: booking.id,
-    sitter: booking.sitter,
-    pet: booking.pet,
-    service: booking.service,
-    dates: booking.dates,
-    status: booking.status,
-    amount: booking.price,
+      ? `Rs. ${Number(booking.total_amount).toLocaleString("en-LK",{minimumFractionDigits:2,maximumFractionDigits:2})}`
+      : "Not available",
   }));
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-9">
+    <>
+      <BookingRefresh />
+      <main className="mx-auto max-w-6xl px-5 py-9">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[#ab3d42]">
@@ -114,7 +110,8 @@ export default async function OwnerBookingsPage() {
           </div>
       </div>
 
-      <BookingTable bookings={[...bookingRows, ...demoBookings]} />
+      <BookingTable bookings={bookingRows} />
     </main>
+    </>
   );
 }

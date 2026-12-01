@@ -19,7 +19,8 @@
     "db:seed-blogs": "node --env-file=.env prisma/seed-blog-posts.js",
     "db:verify-admin": "node --env-file=.env prisma/verify-admin.js",
     "postinstall": "prisma generate",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "db:seed-demo-sitter": "node --env-file=.env prisma/seed-demo-sitter.js"
   },
   "dependencies": {
     "@getbrevo/brevo": "^6.0.2",

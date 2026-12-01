@@ -1,5 +1,6 @@
 "use client";
 
+import {PetAcceptanceSettings} from "../../../../components/bookings/pet-acceptance-settings";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -300,7 +301,8 @@ export default function EditProfile() {
 
         {error && <p className={styles.error}>{error}</p>}
 
-        <footer>
+        <PetAcceptanceSettings/>
+          <footer>
           <Link href="/sitter/Profile">Cancel</Link>
           <button onClick={save} disabled={!loaded || saving}>{saving ? "Saving..." : "Save Changes"}</button>
         </footer>

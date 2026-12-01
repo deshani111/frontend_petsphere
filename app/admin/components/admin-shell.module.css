@@ -7,6 +7,15 @@
   font-family: var(--admin-font-family, var(--ps-font-sans));
   font-size: 14px;
   line-height: 1.5;
+  transition: grid-template-columns 180ms ease;
+}
+
+.shellCollapsed {
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+
+.mobileSidebarBar {
+  display: none;
 }
 
 .mobileSidebarBar {

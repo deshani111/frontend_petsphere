@@ -404,10 +404,7 @@ export function OwnerSidebar({
                   collapsed ? "justify-center" : ""
                 }`}
               >
-                <LogOutIcon
-                  className="size-[18px] shrink-0 text-[#75686A] transition-colors duration-200 group-hover:text-[#A13D3F]"
-                />
-
+                <LogOutIcon className="size-[18px] shrink-0 text-[#75686A] transition-colors duration-200 group-hover:text-[#A13D3F]" />
                 {!collapsed && "Logout"}
               </button>
             ) : (
@@ -420,10 +417,7 @@ export function OwnerSidebar({
                     collapsed ? "justify-center" : ""
                   }`}
                 >
-                  <LogOutIcon
-                    className="size-[18px] shrink-0 text-[#75686A] transition-colors duration-200 group-hover:text-[#A13D3F]"
-                  />
-
+                  <LogOutIcon className="size-[18px] shrink-0 text-[#75686A] transition-colors duration-200 group-hover:text-[#A13D3F]" />
                   {!collapsed && "Logout"}
                 </button>
               </form>

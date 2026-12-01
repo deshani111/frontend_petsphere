@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, MapPin, Star } from "lucide-react";
 
 import type { ApprovedPublicMapLocation } from "../../../../lib/sitters/public-map-location";
@@ -62,6 +63,14 @@ export function SitterCard({
     service.name.trim()
   );
 
+  const bookingBlock = !sitter.isVerified
+    ? { label: "Awaiting verification", reason: "This sitter must be verified by PetSphere before they can receive bookings." }
+    : !sitter.isAvailable
+      ? { label: "Currently unavailable", reason: "This sitter is not accepting bookings right now." }
+      : !services.length
+        ? { label: "Services not listed", reason: "This sitter needs to add an active service before you can book." }
+        : null;
+
   const profileImage = sitter.profileImage?.trim() || null;
 
   const showProfileImage =
@@ -77,7 +86,7 @@ export function SitterCard({
       }`}
       onClick={onSelect}
       onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
+        if(event.target===event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
           onSelect();
         }
@@ -125,10 +134,12 @@ export function SitterCard({
             <Check size={11} />
           </span>
 
-          {sitter.isVerified && (
+          {sitter.isVerified ? (
             <span className="ps-badge ps-badge--success">
               Verified
             </span>
+          ) : (
+            <span className="ps-badge bg-amber-50 text-amber-800">Verification pending</span>
           )}
 
           <span
@@ -219,9 +230,12 @@ export function SitterCard({
           )}
         </div>
 
-        <span className="ps-btn ps-btn--outline min-h-8 px-3 text-[10px]">
-          Profile details unavailable
-        </span>
+        <div className="min-w-0 max-w-48 sm:max-w-full sm:text-right">
+          {bookingBlock ? <>
+            <button type="button" disabled title={bookingBlock.reason} aria-describedby={"booking-block-"+sitter.id} className="ps-btn ps-btn--outline min-h-8 cursor-not-allowed px-3 text-[10px] opacity-60">{bookingBlock.label}</button>
+            <p id={"booking-block-"+sitter.id} className="mt-2 text-[10px] leading-relaxed ps-text-muted">{bookingBlock.reason}</p>
+          </> : <Link onClick={event=>event.stopPropagation()} href={"/owner/bookings/new?sitterId="+encodeURIComponent(sitter.id)} className="ps-btn ps-btn--outline min-h-8 px-3 text-[10px]">Book now</Link>}
+        </div>
       </div>
     </article>
   );

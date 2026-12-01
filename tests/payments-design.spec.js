@@ -1,0 +1,16 @@
+import {test,expect} from '@playwright/test';
+test('payment history and invoice support real API data, filtering, and narrow layouts',async({page})=>{
+ await page.route('**/api/owner/payments',r=>r.fulfill({json:{payments:[{id:'1',bookingId:'22',date:'2026-11-21T08:00:00Z',description:'Boarding and Grooming · Booking #22',method:'VISA',reference:'TEST-REFERENCE',amount:'31500.00',status:'completed',invoice:'INV-TEST'},{id:'2',bookingId:'23',date:'2026-11-21T08:00:00Z',description:'Walking · Booking #23',method:'PayHere Sandbox',reference:'Awaiting gateway',amount:'4000',status:'failed',invoice:null}]}}));
+ await page.goto('/design-preview/payments');await expect(page.getByRole('heading',{name:'Payment history',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'View invoice INV-TEST'})).toBeVisible();
+ await page.getByRole('combobox',{name:'Payment status'}).selectOption('Failed');await expect(page.getByText('Walking · Booking #23',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'View invoice INV-TEST'})).not.toBeVisible();
+ await page.getByRole('combobox',{name:'Payment status'}).selectOption('All');await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:'test-results/payment-history-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.route('**/owner/payments/INV-TEST',r=>r.fulfill({contentType:'text/html',body:'<h1>Invoice target</h1>'}));
+ await page.setViewportSize({width:1440,height:1000});
+ const amount=page.locator('tbody tr').first().locator('td').nth(3);await amount.scrollIntoViewIfNeeded();const box=await amount.boundingBox();await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+ await expect(page).toHaveURL(/\/owner\/payments\/INV-TEST$/);
+ await page.route('**/api/owner/payments/invoice?*',r=>r.fulfill({json:{invoice:{id:'INV-TEST',status:'Paid',issuedOn:'21 Nov 2026, 13:30',customer:{name:'Test Owner',address:['Test billing address','Colombo']},serviceProvider:{name:'Demo Sitter',initials:'DS',role:'Booking #22'},lines:[{description:'Boarding',pet:'Cooper, Luna',quantity:'3 nights',unitPrice:'Rs. 8500.00',total:'Rs. 25500.00'},{description:'Grooming',pet:'Cooper, Luna',quantity:'1 session × 2 pets',unitPrice:'Rs. 3000.00',total:'Rs. 6000.00'}],totals:{subtotal:'Rs. 31500.00',platformFee:'Not separately saved',tax:'Not separately saved',total:'Rs. 31500.00'},payment:{method:'VISA',reference:'TEST-REFERENCE'}}}}));
+ await page.goto('/design-preview/payments/INV-TEST');await expect(page.getByRole('heading',{name:'INV-TEST',exact:true})).toBeVisible();await expect(page.getByText('TEST-REFERENCE',{exact:true})).toBeVisible();await expect(page.getByText('Grooming',{exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.setViewportSize({width:1440,height:1100});await page.screenshot({path:'test-results/invoice-desktop.png',fullPage:true});await page.emulateMedia({media:'print'});await expect(page.getByRole('button',{name:'Save as PDF',exact:true})).not.toBeVisible();await expect(page.getByRole('heading',{name:'INV-TEST',exact:true})).toBeVisible();
+});

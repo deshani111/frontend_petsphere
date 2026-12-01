@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import PetCard from "./pet-card";
 
 type PetItem = {
@@ -79,6 +80,31 @@ export default function PetsGrid({
           />
         ))}
 
+        <Link
+          href="/owner/pets/add"
+          className="group block h-full min-h-75"
+          aria-label="Add another pet"
+        >
+          <article className="flex h-full min-h-75 flex-col overflow-hidden rounded-xl border-2 border-dashed border-(--ps-color-border-strong) bg-(--ps-color-surface-muted) p-3 shadow-(--ps-shadow-sm) transition hover:border-(--ps-color-primary) hover:bg-(--ps-color-primary-soft) sm:p-3.5">
+            <div className="relative mb-3 flex min-h-43.75 flex-1 items-center justify-center overflow-hidden rounded-lg bg-(--ps-color-surface)/40">
+              <div className="absolute inset-0 rounded-lg border border-dashed border-(--ps-color-border)" />
+
+              <div className="relative grid size-16 place-items-center rounded-full border-2 border-(--ps-color-border-strong) text-[38px] font-light leading-none ps-text-primary transition group-hover:bg-(--ps-color-surface)">
+                +
+              </div>
+            </div>
+
+            <div className="shrink-0 px-1 pb-1 text-center">
+              <h3 className="text-sm font-bold ps-text-default">
+                Add another pet
+              </h3>
+
+              <p className="mt-1 text-xs leading-relaxed ps-text-muted">
+                Grow your pet family in just a few steps.
+              </p>
+            </div>
+          </article>
+        </Link>
       </div>
 
       {deleteTarget ? (

@@ -185,6 +185,7 @@ export function PetFamilyPage({
 
   const formattedPetCount = pets.length.toString().padStart(2, "0");
 
+
   const handleDelete = async (petId: string) => {
     const response = await fetch(
       `/api/pets/${encodeURIComponent(petId)}`,
@@ -370,7 +371,6 @@ export function PetFamilyPage({
             className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
           >
             {error}
-
             <button
               type="button"
               onClick={() => {
