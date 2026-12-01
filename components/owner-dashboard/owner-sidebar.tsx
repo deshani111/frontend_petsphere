@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { ElementType } from "react";
 
 import {
   CalendarIcon,
@@ -73,21 +74,29 @@ const groups = ["Manage", "Explore", "Account"];
 
 type SidebarItem = {
   label: string;
-  icon: typeof GridIcon;
+  icon: ElementType<{ className?: string }>;
   href: string;
   group: string;
+  badge?: number;
+  activePrefixes?: string[];
 };
 
 type OwnerSidebarProps = {
   items?: SidebarItem[];
   homeHref?: string;
   navigationLabel?: string;
+  navigationId?: string;
+  navigationName?: string;
+  onLogout?: () => void;
 };
 
 export function OwnerSidebar({
   items = navigation,
   homeHref = "/owner/dashboard",
   navigationLabel = "Owner dashboard navigation",
+  navigationId = "owner-sidebar-navigation",
+  navigationName = "owner",
+  onLogout,
 }: OwnerSidebarProps = {}) {
   const pathname = usePathname() || "";
 
@@ -121,7 +130,20 @@ export function OwnerSidebar({
     };
   }, [mobileOpen]);
 
-  function isActive(label: string, href: string) {
+  function isActive(
+    label: string,
+    href: string,
+    activePrefixes?: string[]
+  ) {
+    if (
+      activePrefixes?.some(
+        (prefix) =>
+          pathname === prefix || pathname.startsWith(`${prefix}/`)
+      )
+    ) {
+      return true;
+    }
+
     // Marketplace includes both public and owner marketplace pages.
     if (label === "Marketplace") {
       return (
@@ -174,11 +196,11 @@ export function OwnerSidebar({
           type="button"
           aria-label={
             mobileOpen
-              ? "Close owner navigation"
-              : "Open owner navigation"
+              ? `Close ${navigationName} navigation`
+              : `Open ${navigationName} navigation`
           }
           aria-expanded={mobileOpen}
-          aria-controls="owner-sidebar-navigation"
+          aria-controls={navigationId}
           onClick={() => setMobileOpen((open) => !open)}
           className="grid size-11 place-items-center rounded-lg text-[#6F6E78] transition-colors duration-200 hover:bg-[#FFF1F2] hover:text-[#A13D3F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A13D3F]"
         >
@@ -217,15 +239,22 @@ export function OwnerSidebar({
       {mobileOpen && (
         <button
           type="button"
-          aria-label="Close owner navigation"
+          aria-label={`Close ${navigationName} navigation`}
           onClick={closeMobileMenu}
           className="fixed inset-0 z-40 bg-black/30 lg:hidden"
         />
       )}
 
+      <div
+        aria-hidden="true"
+        className={`hidden shrink-0 transition-[width] duration-200 lg:block ${
+          collapsed ? "lg:w-19" : "lg:w-62"
+        }`}
+      />
+
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-67 flex-col overflow-y-auto border-r border-[#EEDFE1] bg-white shadow-xl transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-67 flex-col overflow-y-auto border-r border-[#EEDFE1] bg-white shadow-xl transition-[transform,width] duration-200 lg:fixed lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 lg:shadow-none ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         } ${
           collapsed ? "lg:w-19" : "lg:w-62"
@@ -264,19 +293,32 @@ export function OwnerSidebar({
               }
               aria-expanded={!collapsed}
               onClick={() => setCollapsed((value) => !value)}
-              className="hidden size-9 shrink-0 place-items-center rounded-lg text-[#6F6E78] transition-colors duration-200 hover:bg-[#FFF1F2] hover:text-[#A13D3F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A13D3F] lg:grid"
+              className="hidden size-9 shrink-0 place-items-center rounded-xl text-[#6F6E78] transition-colors duration-200 hover:bg-[#FFF1F2] hover:text-[#A13D3F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A13D3F] lg:grid"
             >
-              <span className="text-lg leading-none" aria-hidden="true">
-                {collapsed ? "›" : "‹"}
-              </span>
+              <svg
+                className="size-4"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                aria-hidden="true"
+              >
+                <rect x="2.75" y="3" width="14.5" height="14" rx="2" />
+                <path d="M7.5 3v14" />
+                <path
+                  d={collapsed ? "m11 7 3 3-3 3" : "m13 7-3 3 3 3"}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </button>
           </div>
 
           {/* Navigation Groups */}
           <nav
-            id="owner-sidebar-navigation"
+            id={navigationId}
             aria-label={navigationLabel}
-            className="mt-8 flex flex-col gap-6"
+            className="mt-9 flex flex-col gap-7"
           >
             {groups.map((group) => {
               const groupItems = items.filter(
@@ -288,14 +330,14 @@ export function OwnerSidebar({
               return (
                 <div key={group}>
                   {!collapsed && (
-                    <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#75686A]">
+                    <p className="mb-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#75686A]">
                       {group}
                     </p>
                   )}
 
-                  <div className="space-y-1">
-                    {groupItems.map(({ label, icon: Icon, href }) => {
-                      const active = isActive(label, href);
+                  <div className="space-y-1.5">
+                    {groupItems.map(({ label, icon: Icon, href, badge, activePrefixes }) => {
+                      const active = isActive(label, href, activePrefixes);
 
                       return (
                         <Link
@@ -309,7 +351,7 @@ export function OwnerSidebar({
                           }
                           title={collapsed ? label : undefined}
                           onClick={closeMobileMenu}
-                          className={`group relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-[12px] font-semibold transition-colors duration-200 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-[#A13D3F] ${
+                          className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium tracking-[0.005em] transition-colors duration-200 focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-[#A13D3F] ${
                             collapsed ? "justify-center" : ""
                           } ${
                             active
@@ -318,7 +360,7 @@ export function OwnerSidebar({
                           }`}
                         >
                           <Icon
-                            className={`size-4.5 shrink-0 transition-colors duration-200 ${
+                            className={`size-[18px] shrink-0 transition-colors duration-200 ${
                               active
                                 ? "text-white!"
                                 : "text-[#75686A] group-hover:text-[#A13D3F]"
@@ -327,6 +369,19 @@ export function OwnerSidebar({
 
                           {!collapsed && (
                             <span>{label}</span>
+                          )}
+
+                          {!collapsed && badge !== undefined && badge > 0 && (
+                            <span
+                              aria-label={`${badge} pending ads`}
+                              className={`ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] font-semibold leading-3 ${
+                                active
+                                  ? "bg-white text-[#A13D3F]"
+                                  : "bg-[#A13D3F] text-white"
+                              }`}
+                            >
+                              {badge}
+                            </span>
                           )}
                         </Link>
                       );
@@ -339,22 +394,40 @@ export function OwnerSidebar({
 
           {/* Logout */}
           <div className="mt-auto border-t border-[#EEDFE1] pt-4">
-            <form action="/api/auth/logout" method="post">
+            {onLogout ? (
               <button
-                type="submit"
+                type="button"
+                onClick={onLogout}
                 aria-label={collapsed ? "Log out" : undefined}
                 title={collapsed ? "Log out" : undefined}
-                className={`group flex min-h-11 w-full items-center gap-3 rounded-lg border-0 bg-transparent px-3 text-left text-[12px] font-semibold text-[#403537] transition-colors duration-200 hover:bg-[#FFF1F2] hover:text-[#A13D3F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A13D3F] ${
+                className={`group flex min-h-11 w-full items-center gap-3 rounded-xl border-0 bg-transparent px-3 text-left text-sm font-medium tracking-[0.005em] text-[#403537] transition-colors duration-200 hover:bg-[#FFF1F2] hover:text-[#A13D3F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A13D3F] ${
                   collapsed ? "justify-center" : ""
                 }`}
               >
                 <LogOutIcon
-                  className="size-4.5 shrink-0 text-[#75686A] transition-colors duration-200 group-hover:text-[#A13D3F]"
+                  className="size-[18px] shrink-0 text-[#75686A] transition-colors duration-200 group-hover:text-[#A13D3F]"
                 />
 
                 {!collapsed && "Logout"}
               </button>
-            </form>
+            ) : (
+              <form action="/api/auth/logout" method="post">
+                <button
+                  type="submit"
+                  aria-label={collapsed ? "Log out" : undefined}
+                  title={collapsed ? "Log out" : undefined}
+                  className={`group flex min-h-11 w-full items-center gap-3 rounded-xl border-0 bg-transparent px-3 text-left text-sm font-medium tracking-[0.005em] text-[#403537] transition-colors duration-200 hover:bg-[#FFF1F2] hover:text-[#A13D3F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A13D3F] ${
+                    collapsed ? "justify-center" : ""
+                  }`}
+                >
+                  <LogOutIcon
+                    className="size-[18px] shrink-0 text-[#75686A] transition-colors duration-200 group-hover:text-[#A13D3F]"
+                  />
+
+                  {!collapsed && "Logout"}
+                </button>
+              </form>
+            )}
           </div>
         </div>
       </aside>

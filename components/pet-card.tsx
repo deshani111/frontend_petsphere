@@ -3,6 +3,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { CalendarDays, PawPrint, Pencil, Trash2 } from "lucide-react";
 
 type PetCardProps = {
   image?: string;
@@ -16,6 +17,12 @@ type PetCardProps = {
   href?: string;
   variant?: "default" | "dashboard";
 };
+
+function formatAge(age: string | number) {
+  if (typeof age !== "number") return age;
+
+  return `${age} ${age === 1 ? "year" : "years"} old`;
+}
 
 export default function PetCard({
   image,
@@ -31,16 +38,16 @@ export default function PetCard({
 }: PetCardProps) {
   const isDashboardCard = variant === "dashboard";
 
-  const cardClass = `relative flex h-full min-h-[300px] flex-col overflow-hidden p-2.5 transition ${
+  const cardClass = `relative flex h-full flex-col overflow-hidden transition ${
     isDashboardCard
-      ? "group min-h-76 rounded-[22px] border border-white bg-white shadow-[0_10px_30px_rgba(76,53,58,.08)] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_36px_rgba(76,53,58,.14)]"
-      : "ps-card rounded-xl hover:shadow-md"
+      ? "group min-h-76 rounded-[22px] border border-white bg-white p-2.5 shadow-[0_10px_30px_rgba(76,53,58,.08)] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_36px_rgba(76,53,58,.14)]"
+      : "group min-h-[350px] rounded-[28px] border border-[#eee2de] bg-white p-0 shadow-[0_8px_24px_rgba(70,46,42,.06)] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(70,46,42,.12)]"
   }${onCardClick ? " cursor-pointer" : ""}`;
 
   const imageClass = `relative w-full shrink-0 overflow-hidden bg-gray-100 ${
     isDashboardCard
       ? "mb-3 aspect-[1.28/1] rounded-[17px]"
-      : "mb-2.5 aspect-[1.35/1] rounded-lg"
+      : "mb-0 aspect-[1.4/1] rounded-t-[28px]"
   }`;
 
   const petImage = image ? (
@@ -48,15 +55,20 @@ export default function PetCard({
     <img
       src={image}
       alt={name}
-      className={`h-full w-full object-cover object-center ${
-        isDashboardCard
-          ? "transition duration-500 group-hover:scale-105"
-          : ""
-      }`}
+      className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
     />
   ) : (
-    <div className="flex h-full w-full items-center justify-center text-sm ps-text-muted">
-      No image
+    <div
+      className={`flex h-full w-full flex-col items-center justify-center gap-2 text-sm ${
+        isDashboardCard
+          ? "ps-text-muted"
+          : "bg-gradient-to-br from-[#fff5f1] via-[#f9eeeb] to-[#f1e4df] text-[#a97970]"
+      }`}
+    >
+      <PawPrint size={isDashboardCard ? 22 : 30} strokeWidth={1.5} />
+      <span className={isDashboardCard ? "" : "text-xs font-medium"}>
+        Photo coming soon
+      </span>
     </div>
   );
 
@@ -79,21 +91,25 @@ export default function PetCard({
         )}
 
         <div
-          className={`absolute left-2 top-2 rounded-full bg-white/95 text-[9px] font-semibold ps-text-primary shadow-sm backdrop-blur-sm ${
-            isDashboardCard ? "px-2.5 py-1.5" : "px-2 py-1"
+          className={`absolute left-3 top-3 rounded-full border border-white/80 bg-white/90 text-[10px] font-semibold ps-text-primary shadow-sm backdrop-blur-md ${
+            isDashboardCard ? "px-2.5 py-1.5" : "px-3.5 py-2"
           }`}
         >
           {type || "Pet"}
         </div>
       </div>
 
-      <div className={`flex-1 px-1 ${isDashboardCard ? "mb-3" : "mb-2.5"}`}>
+      <div
+        className={`flex-1 ${
+          isDashboardCard ? "mb-3 px-1" : "mb-0 px-5 pb-4 pt-4"
+        }`}
+      >
         <div className="flex items-center justify-between">
           {href ? (
             <Link href={href} className="hover:underline">
               <h3
                 className={`${
-                  isDashboardCard ? "text-[15px] tracking-tight" : "text-sm"
+                  isDashboardCard ? "text-[15px] tracking-tight" : "text-xl tracking-tight"
                 } font-bold ps-text-default`}
               >
                 {name}
@@ -102,7 +118,7 @@ export default function PetCard({
           ) : (
             <h3
               className={`${
-                isDashboardCard ? "text-[15px] tracking-tight" : "text-sm"
+                isDashboardCard ? "text-[15px] tracking-tight" : "text-xl tracking-tight"
               } font-bold ps-text-default`}
             >
               {name}
@@ -110,17 +126,39 @@ export default function PetCard({
           )}
         </div>
 
-        <p className="mt-1 text-[10px] text-slate-500">
-          {breed || "Unknown"} · {type || "Pet"}
-          {age
-            ? ` · ${age}${typeof age === "number" ? " years old" : ""}`
-            : ""}
-        </p>
+        {isDashboardCard ? (
+          <p className="mt-1 text-[10px] text-slate-500">
+            {breed || "Unknown"} · {type || "Pet"}
+            {age !== undefined
+              ? ` · ${formatAge(age)}`
+              : ""}
+          </p>
+        ) : (
+          <>
+            <p className="mt-1.5 text-sm text-slate-500">
+              {breed || "Unknown breed"}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff3f0] px-2.5 py-1.5 text-xs font-medium text-[#9b4944]">
+                <PawPrint size={12} />
+                {type || "Pet"}
+              </span>
+              {age !== undefined ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f6f4f3] px-2.5 py-1.5 text-xs font-medium text-slate-600">
+                  <CalendarDays size={12} />
+                  {formatAge(age)}
+                </span>
+              ) : null}
+            </div>
+          </>
+        )}
       </div>
 
       <div
-        className={`mt-auto flex items-center gap-2 px-0.5 ${
-          isDashboardCard ? "border-t border-slate-100 pt-2.5" : ""
+        className={`mt-auto flex items-center gap-2 ${
+          isDashboardCard
+            ? "px-0.5 border-t border-slate-100 pt-2.5"
+            : "border-t border-[#f1e8e5] px-4 py-3.5"
         }`}
       >
         <button
@@ -129,30 +167,15 @@ export default function PetCard({
             event.stopPropagation();
             onEdit?.();
           }}
-          className={`flex min-h-8 w-1/2 items-center justify-center gap-1 px-2 py-1.5 text-xs font-semibold ps-text-primary ${
+          className={`flex min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold ps-text-primary transition ${
             isDashboardCard
-              ? "rounded-xl bg-[#fff3f1] transition hover:bg-[#ffe5e1]"
-              : "rounded-md bg-(--ps-color-primary-soft) hover:bg-(--ps-color-surface-muted)"
+              ? "w-1/2 rounded-xl bg-[#fff3f1] transition hover:bg-[#ffe5e1]"
+              : "flex-1 rounded-xl bg-[#fff2ef] hover:bg-[#ffe5df]"
           }`}
           aria-label={`Edit ${name}`}
         >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden
-          >
-            <path
-              d="M3 21v-3.75L15.81 4.44a2 2 0 012.83 0l1.92 1.92a2 2 0 010 2.83L7.75 21H3z"
-              stroke="currentColor"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Edit
+          <Pencil size={14} aria-hidden="true" />
+          {isDashboardCard ? "Edit" : "Edit profile"}
         </button>
 
         <button
@@ -161,30 +184,15 @@ export default function PetCard({
             event.stopPropagation();
             onDelete?.();
           }}
-          className={`flex min-h-8 w-1/2 items-center justify-center gap-1 px-2 py-1.5 text-xs font-semibold ps-text-danger ${
+          className={`flex min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold ps-text-danger transition ${
             isDashboardCard
-              ? "rounded-xl bg-slate-50 text-slate-500 transition hover:bg-rose-50 hover:text-[#b24c54]"
-              : "rounded-md bg-(--ps-color-danger-soft) hover:bg-(--ps-color-primary-soft)"
+              ? "w-1/2 rounded-xl bg-slate-50 text-slate-500 transition hover:bg-rose-50 hover:text-[#b24c54]"
+              : "pet-card-delete size-11 shrink-0 rounded-xl bg-[#f7f5f4] text-slate-500"
           }`}
           aria-label={`Delete ${name}`}
         >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden
-          >
-            <path
-              d="M3 6h18M8 6v12a2 2 0 002 2h4a2 2 0 002-2V6M10 6V4a2 2 0 012-2h0a2 2 0 012 2v2"
-              stroke="currentColor"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Delete
+          <Trash2 size={14} aria-hidden="true" />
+          {isDashboardCard ? "Delete" : null}
         </button>
       </div>
     </article>

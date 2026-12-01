@@ -10,7 +10,7 @@ export default async function OwnerLayoutShell({ children }: { children: ReactNo
     : "Pet Owner";
 
   return (
-    <div className="flex min-h-screen bg-[#fff8f7]">
+    <div className="flex min-h-screen flex-col bg-[#fff8f7] lg:flex-row">
       <OwnerSidebar />
       <div className="min-w-0 flex-1">
         <DashboardHeader userName={userName} />

@@ -26,5 +26,13 @@ const items = [
 ];
 
 export default function Sidebar() {
-  return <OwnerSidebar items={items} homeHref="/sitter" navigationLabel="Sitter dashboard navigation" />;
+  return (
+    <OwnerSidebar
+      items={items}
+      homeHref="/sitter"
+      navigationLabel="Sitter dashboard navigation"
+      navigationId="sitter-sidebar-navigation"
+      navigationName="sitter"
+    />
+  );
 }

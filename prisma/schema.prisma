@@ -13,6 +13,13 @@ enum AdvertisementStatus {
   rejected
 }
 
+enum OwnerIdentityVerificationStatus {
+  not_submitted
+  pending
+  approved
+  rejected
+}
+
 model admin {
   admin_id BigInt @id @default(autoincrement())
   user_id  BigInt @unique
@@ -201,20 +208,54 @@ model pet {
 }
 
 model pet_owner {
-  owner_id          BigInt          @id @default(autoincrement())
-  user_id           BigInt          @unique
-  emergency_contact String?         @db.VarChar(50)
-  address           String?         @db.VarChar(255)
-  city              String?         @db.VarChar(100)
-  advertisement     advertisement[]
-  booking           booking[]
-  orders            orders[]
-  pet               pet[]
-  users             users           @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
-  premium           premium[]
-  review            review[]
+  owner_id                   BigInt                       @id @default(autoincrement())
+  user_id                    BigInt                       @unique
+  emergency_contact          String?                      @db.VarChar(50)
+  address                    String?                      @db.VarChar(255)
+  city                       String?                      @db.VarChar(100)
+  bio                        String?
+  booking_updates_enabled    Boolean                      @default(true)
+  caregiver_messages_enabled Boolean                      @default(true)
+  newsletter_enabled         Boolean                      @default(false)
+  advertisement              advertisement[]
+  booking                    booking[]
+  identity_verification      owner_identity_verification?
+  orders                     orders[]
+  pet                        pet[]
+  users                      users                        @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  premium                    premium[]
+  review                     review[]
 
   @@index([user_id], map: "idx_pet_owner_user_id")
+}
+
+model owner_identity_verification {
+  verification_id     BigInt                                 @id @default(autoincrement())
+  owner_id            BigInt                                 @unique
+  status              OwnerIdentityVerificationStatus        @default(not_submitted)
+  rejection_reason    String?
+  submitted_at        DateTime?                              @db.Timestamp(6)
+  reviewed_at         DateTime?                              @db.Timestamp(6)
+  reviewed_by_user_id BigInt?
+  documents           owner_identity_verification_document[]
+  pet_owner           pet_owner                              @relation(fields: [owner_id], references: [owner_id], onDelete: Cascade, onUpdate: NoAction)
+  reviewed_by_user    users?                                 @relation("owner_identity_verification_reviewer", fields: [reviewed_by_user_id], references: [user_id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([status, submitted_at], map: "idx_owner_identity_verification_status")
+  @@index([reviewed_by_user_id], map: "idx_owner_identity_verification_reviewer")
+}
+
+model owner_identity_verification_document {
+  document_id     BigInt                      @id @default(autoincrement())
+  verification_id BigInt
+  document_type   String                      @db.VarChar(30)
+  storage_path    String                      @db.VarChar(500)
+  content_type    String                      @db.VarChar(50)
+  updated_at      DateTime                    @default(now()) @db.Timestamp(6)
+  verification    owner_identity_verification @relation(fields: [verification_id], references: [verification_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([verification_id, document_type], map: "uq_owner_identity_verification_document_type")
+  @@index([verification_id], map: "idx_owner_identity_verification_document")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -342,29 +383,30 @@ model service_type {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model users {
-  user_id                            BigInt                   @id @default(autoincrement())
-  first_name                         String                   @db.VarChar(100)
-  last_name                          String                   @db.VarChar(100)
-  full_name                          String?                  @default(dbgenerated("(((first_name)::text || ' '::text) || (last_name)::text)")) @db.VarChar(200)
-  email                              String                   @unique @db.VarChar(255)
-  password_hash                      String                   @db.VarChar(255)
-  phone_number                       String?                  @unique @db.VarChar(20)
-  role                               String                   @db.VarChar(20)
-  is_verified                        Boolean                  @default(false)
-  created_at                         DateTime                 @default(now()) @db.Timestamp(6)
-  updated_at                         DateTime                 @default(now()) @db.Timestamp(6)
-  emailVerified                      Boolean                  @default(false)
-  session_version                    Int                      @default(0)
-  emailVerificationTokens            EmailVerificationToken[]
-  passwordResetTokens                PasswordResetToken[]
-  passwordResetRequests              PasswordResetRequest[]
-  admin                              admin?
-  blog_post                          blog_post[]
-  message_message_receiver_idTousers message[]                @relation("message_receiver_idTousers")
-  message_message_sender_idTousers   message[]                @relation("message_sender_idTousers")
-  notification                       notification[]
-  pet_owner                          pet_owner?
-  pet_sitter                         pet_sitter?
+  user_id                               BigInt                        @id @default(autoincrement())
+  first_name                            String                        @db.VarChar(100)
+  last_name                             String                        @db.VarChar(100)
+  full_name                             String?                       @default(dbgenerated("(((first_name)::text || ' '::text) || (last_name)::text)")) @db.VarChar(200)
+  email                                 String                        @unique @db.VarChar(255)
+  password_hash                         String                        @db.VarChar(255)
+  phone_number                          String?                       @unique @db.VarChar(20)
+  role                                  String                        @db.VarChar(20)
+  is_verified                           Boolean                       @default(false)
+  created_at                            DateTime                      @default(now()) @db.Timestamp(6)
+  updated_at                            DateTime                      @default(now()) @db.Timestamp(6)
+  emailVerified                         Boolean                       @default(false)
+  session_version                       Int                           @default(0)
+  emailVerificationTokens               EmailVerificationToken[]
+  passwordResetTokens                   PasswordResetToken[]
+  passwordResetRequests                 PasswordResetRequest[]
+  admin                                 admin?
+  blog_post                             blog_post[]
+  message_message_receiver_idTousers    message[]                     @relation("message_receiver_idTousers")
+  message_message_sender_idTousers      message[]                     @relation("message_sender_idTousers")
+  notification                          notification[]
+  pet_owner                             pet_owner?
+  pet_sitter                            pet_sitter?
+  owner_identity_verifications_reviewed owner_identity_verification[] @relation("owner_identity_verification_reviewer")
 
   @@index([email], map: "idx_users_email")
 }

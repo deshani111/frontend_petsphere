@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -9,16 +9,11 @@ import {
   ArrowRight,
   CalendarDays,
   Clock3,
-  Dog,
-  FileText,
   Heart,
   Mail,
-  MessageCircle,
   PawPrint,
-  Scissors,
   Search,
   ShieldCheck,
-  Wallet,
 } from "lucide-react";
 import { type ApiPet, getApiMessage } from "../../lib/pet-api";
 import PetCard from "../pet-card";
@@ -76,24 +71,6 @@ function isUpcomingDate(value: string | null, now: number) {
 
   return bookingDay.getTime() >= today.getTime();
 }
-
-const serviceCards = [
-  {
-    title: "Pet Boarding",
-    detail: "Safe, loving overnight care for when you’re away from home.",
-    icon: Heart,
-  },
-  {
-    title: "Dog Walking",
-    detail: "Daily exercise and companionship tailored to your dog.",
-    icon: Dog,
-  },
-  {
-    title: "Pet Grooming",
-    detail: "In-home or salon grooming, bathing, and coat care.",
-    icon: Scissors,
-  },
-];
 
 export function DashboardOverview({
   userName,
@@ -199,31 +176,6 @@ export function DashboardOverview({
       );
     })
     .slice(0, 3);
-
-  // Find the nearest upcoming booking.
-  const nextBooking = useMemo(
-    () =>
-      currentTime === null
-        ? undefined
-        : bookings
-            .filter(
-              (booking) =>
-                isUpcomingDate(booking.date, currentTime) &&
-                ![
-                  "completed",
-                  "cancelled",
-                  "canceled",
-                  "declined",
-                  "rejected",
-                ].includes(booking.status.toLowerCase())
-            )
-            .sort(
-              (a, b) =>
-                new Date(a.date!).getTime() -
-                new Date(b.date!).getTime()
-            )[0],
-    [bookings, currentTime]
-  );
 
   // Delete a pet using the existing backend endpoint.
   async function confirmDeletePet() {
@@ -333,7 +285,7 @@ export function DashboardOverview({
             <div className="mt-4 flex flex-wrap gap-3">
               <Link
                 href="/owner/sitters"
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-[#852c36] shadow-md transition duration-200 hover:-translate-y-0.5 hover:bg-rose-50 hover:shadow-lg"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold ps-text-primary shadow-md transition duration-200 hover:-translate-y-0.5 hover:bg-rose-50 hover:shadow-lg"
               >
                 <Search size={15} />
                 Explore Services
@@ -410,10 +362,10 @@ export function DashboardOverview({
         </div>
 
         {/* Main Dashboard Content */}
-        <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(250px,.9fr)]">
+        <div className="mt-6 space-y-5">
 
           {/* Pet Family */}
-          <section className="xl:col-span-2">
+          <section>
             <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
 
               <div>
@@ -510,7 +462,7 @@ export function DashboardOverview({
             )}
           </section>
 
-          {/* Bookings and Services */}
+          {/* Bookings */}
           <div className="min-w-0 space-y-5">
 
             {/* Booking Section */}
@@ -634,194 +586,7 @@ export function DashboardOverview({
               </Link>
             </section>
 
-            {/* Pet Care Services */}
-            <section>
-              <div className="mb-3">
-                <h2 className="text-lg font-bold tracking-tight text-slate-800">
-                  Explore Pet Care Services
-                </h2>
-
-                <p className="mt-1 text-[10px] text-slate-500">
-                  Professional care for every pet&apos;s needs
-                </p>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                {serviceCards.map(({ title, detail, icon: Icon }) => (
-                  <article
-                    key={title}
-                    className="flex min-h-40 flex-col rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_30px_rgba(45,34,36,.05)] transition hover:-translate-y-1 hover:shadow-[0_16px_30px_rgba(45,34,36,.09)]"
-                  >
-                    <span className="mb-4 grid size-10 place-items-center rounded-2xl bg-rose-50 text-[#a33237]">
-                      <Icon size={18} />
-                    </span>
-
-                    <h3 className="text-xs font-bold text-slate-800">
-                      {title}
-                    </h3>
-
-                    <p className="mt-2 flex-1 text-[10px] leading-relaxed text-slate-500">
-                      {detail}
-                    </p>
-
-                    <Link
-                      href="/owner/sitters"
-                      className="mt-4 inline-flex w-fit rounded-full bg-[#fff1ef] px-3 py-1.5 text-[9px] font-bold text-[#a33237] transition hover:bg-[#ffe4df]"
-                    >
-                      Explore {title.split(" ").at(-1)}
-                    </Link>
-                  </article>
-                ))}
-              </div>
-            </section>
           </div>
-
-          {/* Right Sidebar */}
-          <aside className="space-y-4">
-
-            {/* Next Care Session */}
-            <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_30px_rgba(45,34,36,.06)]">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h2 className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
-                    Next Care Session
-                  </h2>
-
-                  <p className="mt-1 text-[9px] text-slate-400">
-                    Your nearest upcoming booking
-                  </p>
-                </div>
-
-                <span className="rounded-full bg-rose-50 px-2 py-1 text-[8px] font-semibold text-[#a33237]">
-                  {nextBooking ? "Upcoming" : "No bookings"}
-                </span>
-              </div>
-
-              {nextBooking ? (
-                <div className="mt-4">
-                  <p className="text-[12px] font-bold text-slate-800">
-                    {nextBooking.service}
-                  </p>
-
-                  <p className="mt-1 text-[10px] text-slate-500">
-                    For {nextBooking.pet} with {nextBooking.sitter}
-                  </p>
-
-                  <p className="mt-3 flex items-center gap-1.5 text-[10px] text-slate-600">
-                    <Clock3 size={12} className="text-[#a33237]" />
-                    {formatDate(nextBooking.date)}
-                  </p>
-
-                  <div className="mt-3 flex items-center justify-between">
-                    <span
-                      className={`rounded-full px-2 py-1 text-[8px] font-semibold capitalize ${statusTone(
-                        nextBooking.status
-                      )}`}
-                    >
-                      {nextBooking.status.replace(/_/g, " ")}
-                    </span>
-
-                    <Link
-                      href="/owner/bookings"
-                      className="text-[9px] font-semibold text-[#a33237] hover:underline"
-                    >
-                      View bookings
-                    </Link>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-4 rounded-2xl bg-slate-50 p-3 text-center">
-                  <p className="text-[10px] text-slate-600">
-                    No upcoming care sessions yet.
-                  </p>
-
-                  <Link
-                    href="/owner/sitters"
-                    className="mt-2 inline-flex text-[9px] font-semibold text-[#a33237]"
-                  >
-                    Find a sitter
-                    <ArrowRight size={11} className="ml-1" />
-                  </Link>
-                </div>
-              )}
-            </section>
-
-            {/* Quick Actions */}
-            <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_30px_rgba(45,34,36,.06)]">
-              <h2 className="text-sm font-bold tracking-tight text-slate-800">
-                Quick Actions
-              </h2>
-
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <Link
-                  href="/owner/pets/add"
-                  className="flex min-h-16 flex-col justify-center rounded-2xl border border-slate-100 bg-slate-50 px-3 text-[10px] font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50"
-                >
-                  <PawPrint size={16} className="mb-1.5 text-[#a33237]" />
-                  Add a Pet
-                </Link>
-
-                <Link
-                  href="/owner/sitters"
-                  className="flex min-h-16 flex-col justify-center rounded-2xl border border-slate-100 bg-slate-50 px-3 text-[10px] font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50"
-                >
-                  <CalendarDays size={16} className="mb-1.5 text-[#a33237]" />
-                  Book Care
-                </Link>
-
-                <button
-                  type="button"
-                  disabled
-                  title="Owner messaging is not implemented yet"
-                  className="flex min-h-16 cursor-not-allowed flex-col justify-center rounded-2xl border border-slate-100 bg-slate-50 px-3 text-left text-[10px] font-semibold text-slate-400"
-                >
-                  <MessageCircle size={16} className="mb-1.5 text-slate-400" />
-                  Message Sitter
-                </button>
-
-                <button
-                  type="button"
-                  disabled
-                  title="Owner receipts are not implemented yet"
-                  className="flex min-h-16 cursor-not-allowed flex-col justify-center rounded-2xl border border-slate-100 bg-slate-50 px-3 text-left text-[10px] font-semibold text-slate-400"
-                >
-                  <Wallet size={16} className="mb-1.5 text-slate-400" />
-                  Past Receipts
-                </button>
-              </div>
-
-              <p className="mt-3 text-[9px] leading-relaxed text-slate-400">
-                Messaging and owner receipt pages are not available in the
-                current application.
-              </p>
-            </section>
-
-            {/* Pet Care Tip */}
-            <section className="rounded-3xl border border-rose-100 bg-linear-to-br from-white to-rose-50/60 p-5 shadow-[0_10px_30px_rgba(45,34,36,.06)]">
-              <div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-wide text-slate-600">
-                <FileText size={13} className="text-[#a33237]" />
-                Pet Care Tip
-              </div>
-
-              <h2 className="mt-3 text-sm font-bold leading-snug text-slate-800">
-                Paw Pad Care for Crisp Weather
-              </h2>
-
-              <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
-                Cold, dry weather can leave paws rough. Check between the
-                toes after walks, rinse away salt, and use a pet-safe balm
-                to keep pads comfortable.
-              </p>
-
-              <Link
-                href="/blog"
-                className="mt-4 inline-flex items-center gap-1 rounded-full bg-[#a13d3f] px-3 py-1.5 text-[9px] font-bold text-white transition hover:bg-[#8f3335]"
-              >
-                Read more
-                <ArrowRight size={11} />
-              </Link>
-            </section>
-          </aside>
         </div>
       </section>
 
