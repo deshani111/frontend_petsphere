@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { Download, Eye, FileText, UsersRound, X } from "lucide-react";
 import styles from "./page.module.css";
 
 const periodOptions = [
@@ -38,6 +40,129 @@ function Icon({ name }) {
 
 function formatCurrency(value) {
   return `Rs. ${Number(value || 0).toLocaleString("en-LK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function formatReceiptDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-LK", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+async function loadLogoDataUrl() {
+  const response = await fetch("/petsphere-logo.svg");
+  if (!response.ok) {
+    throw new Error("PetSphere logo could not be loaded.");
+  }
+
+  const logoUrl = URL.createObjectURL(await response.blob());
+  try {
+    const image = new window.Image();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error("PetSphere logo could not be prepared for the receipt."));
+      image.src = logoUrl;
+    });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("Receipt image rendering is not supported by this browser.");
+    }
+
+    context.drawImage(image, 0, 0);
+    return canvas.toDataURL("image/png");
+  } finally {
+    URL.revokeObjectURL(logoUrl);
+  }
+}
+
+async function createTransactionPdf(transaction) {
+  const { jsPDF } = await import("jspdf");
+  const logo = await loadLogoDataUrl();
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const margin = 18;
+  const valueX = 77;
+  const valueWidth = pageWidth - valueX - margin;
+  let cursorY = 54;
+
+  pdf.addImage(logo, "PNG", margin, 13, 61, 15.25);
+  pdf.setTextColor(54, 41, 41);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(15);
+  pdf.text("TRANSACTION RECEIPT", pageWidth - margin, 20, { align: "right" });
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(9);
+  pdf.setTextColor(118, 102, 101);
+  pdf.text(`Transaction date: ${formatReceiptDate(transaction.createdAt)}`, pageWidth - margin, 27, { align: "right" });
+  pdf.setDrawColor(173, 63, 66);
+  pdf.setLineWidth(0.7);
+  pdf.line(margin, 37, pageWidth - margin, 37);
+
+  function drawSection(title) {
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(11);
+    pdf.setTextColor(161, 61, 63);
+    pdf.text(title.toUpperCase(), margin, cursorY);
+    cursorY += 7;
+  }
+
+  function drawField(label, value, { emphasize = false } = {}) {
+    const text = value || "—";
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(9);
+    pdf.setTextColor(118, 102, 101);
+    pdf.text(label, margin, cursorY);
+    pdf.setFont("helvetica", emphasize ? "bold" : "normal");
+    pdf.setFontSize(emphasize ? 11 : 9);
+    pdf.setTextColor(54, 41, 41);
+    const lines = pdf.splitTextToSize(String(text), valueWidth);
+    pdf.text(lines, valueX, cursorY);
+    cursorY += Math.max(7, lines.length * 4.5 + 2);
+  }
+
+  drawSection("Transaction information");
+  drawField("Transaction ID", transaction.transactionId, { emphasize: true });
+  drawField("Payment status", transaction.statusLabel);
+  drawField("Service type", transaction.serviceType);
+  drawField("Booking ID", transaction.bookingId ? `#${transaction.bookingId}` : "Not provided");
+  drawField("Payment reference", transaction.transactionRef || "Not provided");
+  drawField("Invoice number", transaction.invoiceNumber || "Not provided");
+  drawField("Payment method", transaction.paymentMethod || "Not provided");
+  cursorY += 3;
+
+  drawSection("Customer and sitter");
+  drawField("Customer / owner", transaction.ownerName);
+  drawField("Sitter", transaction.sitterName);
+  cursorY += 3;
+
+  drawSection("Payment breakdown");
+  drawField("Total transaction amount", transaction.amountLabel, { emphasize: true });
+  drawField("Platform fee", transaction.platformFeeLabel);
+  drawField("Net amount / sitter payout", transaction.netAmountLabel, { emphasize: true });
+
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  pdf.setDrawColor(238, 226, 224);
+  pdf.line(margin, pageHeight - 28, pageWidth - margin, pageHeight - 28);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(10);
+  pdf.setTextColor(161, 61, 63);
+  pdf.text("Thank you for using PetSphere!", margin, pageHeight - 19);
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(8);
+  pdf.setTextColor(118, 102, 101);
+  pdf.text("This is a system-generated receipt.", margin, pageHeight - 12);
+
+  const fileId = String(transaction.transactionId || transaction.id)
+    .replace(/^#/, "")
+    .replace(/[^a-zA-Z0-9_-]/g, "_");
+  pdf.save(`PetSphere_Receipt_${fileId}.pdf`);
 }
 
 function initials(name) {
@@ -89,6 +214,18 @@ export default function AdminEarningsPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [menuPosition, setMenuPosition] = useState(null);
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+  const menuRef = useRef(null);
+  const menuButtonRef = useRef(null);
+
+  const closeActionMenu = () => {
+    setOpenMenuId(null);
+    setMenuPosition(null);
+  };
 
   const loadEarnings = async (selectedPeriod = period) => {
     setLoading(true);
@@ -127,6 +264,46 @@ export default function AdminEarningsPage() {
     return () => { cancelled = true; };
   }, [period]);
 
+  useEffect(() => {
+    if (!openMenuId) return undefined;
+
+    const closeOnOutsideClick = (event) => {
+      if (!menuRef.current?.contains(event.target) && !menuButtonRef.current?.contains(event.target)) {
+        closeActionMenu();
+      }
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") closeActionMenu();
+    };
+    const closeOnViewportChange = () => closeActionMenu();
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", closeOnViewportChange);
+    window.addEventListener("scroll", closeOnViewportChange, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", closeOnViewportChange);
+      window.removeEventListener("scroll", closeOnViewportChange, true);
+    };
+  }, [openMenuId]);
+
+  useEffect(() => {
+    if (!selectedTransaction) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setSelectedTransaction(null);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [selectedTransaction]);
+
   const transactions = data?.transactions || [];
 
   const filteredTransactions = useMemo(() => {
@@ -153,6 +330,20 @@ export default function AdminEarningsPage() {
   const volumeTrend = summary.volumeTrend == null ? "Past 30 Days" : `${summary.volumeTrend > 0 ? "+" : ""}${summary.volumeTrend.toFixed(1)}%`;
   const feeTrend = summary.feeTrend == null ? "Past 30 Days" : `${summary.feeTrend > 0 ? "+" : ""}${summary.feeTrend.toFixed(1)}%`;
   const payoutTrend = summary.payoutTrend == null ? "Stable" : `${summary.payoutTrend > 0 ? "+" : ""}${summary.payoutTrend.toFixed(1)}%`;
+
+  const downloadReceipt = async () => {
+    if (!selectedTransaction || pdfLoading) return;
+    setPdfLoading(true);
+    setPdfError("");
+    try {
+      await createTransactionPdf(selectedTransaction);
+    } catch (downloadError) {
+      console.error("Transaction receipt PDF could not be generated:", downloadError);
+      setPdfError("The PDF could not be generated. Please try again.");
+    } finally {
+      setPdfLoading(false);
+    }
+  };
 
   return (
     <section className={styles.page}>
@@ -294,9 +485,52 @@ export default function AdminEarningsPage() {
                         </span>
                       </td>
                       <td>
-                        <button type="button" className={styles.moreButton} aria-label={`Actions for ${transaction.transactionId}`}>
+                        <button
+                          type="button"
+                          className={styles.moreButton}
+                          aria-label={`Actions for ${transaction.transactionId}`}
+                          aria-haspopup="menu"
+                          aria-expanded={openMenuId === transaction.id}
+                          ref={openMenuId === transaction.id ? menuButtonRef : null}
+                          onClick={(event) => {
+                            if (openMenuId === transaction.id) {
+                              closeActionMenu();
+                              return;
+                            }
+                            const rect = event.currentTarget.getBoundingClientRect();
+                            const menuWidth = 184;
+                            setMenuPosition({
+                              left: Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8)),
+                              top: rect.bottom + 4 + 48 > window.innerHeight
+                                ? Math.max(8, rect.top - 48)
+                                : rect.bottom + 4,
+                            });
+                            setOpenMenuId(transaction.id);
+                          }}
+                        >
                           <Icon name="more" />
                         </button>
+                        {openMenuId === transaction.id && menuPosition && (
+                          <div
+                            ref={menuRef}
+                            className={styles.actionMenu}
+                            role="menu"
+                            style={{ left: `${menuPosition.left}px`, top: `${menuPosition.top}px` }}
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setSelectedTransaction(transaction);
+                                setPdfError("");
+                                closeActionMenu();
+                              }}
+                            >
+                              <Eye size={16} aria-hidden="true" />
+                              View Transaction
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -325,6 +559,88 @@ export default function AdminEarningsPage() {
             </footer>
           </article>
         </>
+      )}
+
+      {selectedTransaction && (
+        <div
+          className={styles.receiptOverlay}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedTransaction(null);
+          }}
+        >
+          <section
+            className={styles.receiptModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="transaction-receipt-title"
+          >
+            <header className={styles.receiptHeader}>
+              <Image className={styles.receiptLogo} src="/petsphere-logo.svg" alt="PetSphere" width={190} height={48} />
+              <div className={styles.receiptHeading}>
+                <h2 id="transaction-receipt-title">Transaction Receipt</h2>
+                <span>{formatReceiptDate(selectedTransaction.createdAt)}</span>
+                <small>Transaction date</small>
+              </div>
+              <button
+                type="button"
+                className={styles.receiptClose}
+                onClick={() => setSelectedTransaction(null)}
+                aria-label="Close transaction receipt"
+              >
+                <X size={19} aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className={styles.receiptBody}>
+              <div className={styles.receiptIdRow}>
+                <span>Transaction ID</span>
+                <strong>{selectedTransaction.transactionId}</strong>
+                <span className={`${styles.statusPill} ${styles[statusClass(selectedTransaction.status)] || styles.unknown} ${selectedTransaction.status === "failed" ? styles.receiptFailed : ""}`}>
+                  {selectedTransaction.statusLabel}
+                </span>
+              </div>
+
+              <section className={styles.receiptSection} aria-labelledby="receipt-info-title">
+                <h3 id="receipt-info-title"><FileText size={16} aria-hidden="true" /> Transaction information</h3>
+                <div className={styles.receiptDetails}>
+                  <div><span>Service type</span><strong>{selectedTransaction.serviceType || "—"}</strong></div>
+                  <div><span>Booking ID</span><strong>{selectedTransaction.bookingId ? `#${selectedTransaction.bookingId}` : "Not provided"}</strong></div>
+                  <div><span>Payment reference</span><strong>{selectedTransaction.transactionRef || "Not provided"}</strong></div>
+                  <div><span>Invoice number</span><strong>{selectedTransaction.invoiceNumber || "Not provided"}</strong></div>
+                  <div><span>Payment method</span><strong>{selectedTransaction.paymentMethod || "Not provided"}</strong></div>
+                </div>
+              </section>
+
+              <section className={styles.receiptSection} aria-labelledby="receipt-people-title">
+                <h3 id="receipt-people-title"><UsersRound size={16} aria-hidden="true" /> Customer and sitter</h3>
+                <div className={styles.receiptPeople}>
+                  <div><span>Customer / owner</span><strong>{selectedTransaction.ownerName || "Not provided"}</strong></div>
+                  <div><span>Sitter</span><strong>{selectedTransaction.sitterName || "Not provided"}</strong></div>
+                </div>
+              </section>
+
+              <section className={styles.paymentSection} aria-labelledby="receipt-payment-title">
+                <h3 id="receipt-payment-title">Payment breakdown</h3>
+                <div><span>Total transaction amount</span><strong>{selectedTransaction.amountLabel}</strong></div>
+                <div><span>Platform fee</span><strong>{selectedTransaction.platformFeeLabel}</strong></div>
+                <div className={styles.payoutRow}><span>Net amount / sitter payout</span><strong>{selectedTransaction.netAmountLabel}</strong></div>
+              </section>
+
+              <footer className={styles.receiptFooter}>
+                <strong>Thank you for using PetSphere!</strong>
+                <span>This is a system-generated receipt.</span>
+              </footer>
+            </div>
+
+            <div className={styles.receiptActions}>
+              {pdfError && <p className={styles.pdfError} role="alert">{pdfError}</p>}
+              <button type="button" onClick={downloadReceipt} disabled={pdfLoading}>
+                <Download size={16} aria-hidden="true" />
+                {pdfLoading ? "Preparing PDF…" : "Download PDF"}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </section>
   );

@@ -1,8 +1,17 @@
+<<<<<<< HEAD
 
 import { BookingRefresh } from "../../../../components/bookings/booking-refresh";
 import { prisma } from "../../../../lib/prisma";
 import { getCurrentSession } from "../../../../lib/session";
 
+=======
+import Link from "next/link";
+import { prisma } from "../../../../lib/prisma";
+import { getCurrentSession } from "../../../../lib/session";
+import { bookings as decoyBookings } from "../../../../lib/mock-bookings";
+import { DashboardHeader } from "../../../../components/owner-dashboard/dashboard-header";
+import { OwnerSidebar } from "../../../../components/owner-dashboard/owner-sidebar";
+>>>>>>> origin/dev/chathurya1
 import { BookingTable } from "./booking-table";
 import Link from "next/link";
 
@@ -38,10 +47,23 @@ export default async function OwnerBookingsPage() {
                   start_date: true,
                   end_date: true,
                   total_amount: true,
+<<<<<<< HEAD
                   booking_pets:{select:{pet:{select:{pet_name:true}}}},
                   booking_services:{select:{service_name:true}},
                   pet: { select: { pet_name: true } },
                   service_type: { select: { name: true } },
+=======
+                  pet: {
+                    select: {
+                      pet_name: true,
+                    },
+                  },
+                  service_type: {
+                    select: {
+                      name: true,
+                    },
+                  },
+>>>>>>> origin/dev/chathurya1
                   pet_sitter: {
                     select: {
                       users: {
@@ -60,6 +82,10 @@ export default async function OwnerBookingsPage() {
       })
     : null;
 
+  const userName = user
+    ? `${user.first_name} ${user.last_name}`
+    : "Pet Owner";
+
   const bookings = user?.pet_owner?.booking ?? [];
 
   const bookingRows = bookings.map((booking) => ({
@@ -70,15 +96,37 @@ export default async function OwnerBookingsPage() {
     pet: booking.booking_pets.length ? booking.booking_pets.map(item=>item.pet.pet_name).join(", ") : booking.pet.pet_name,
     service: booking.booking_services.length ? booking.booking_services.map(item=>item.service_name).join(", ") : booking.service_type?.name || "Pet care",
     dates: `${formatDate(booking.start_date)}${
-      booking.end_date ? ` – ${formatDate(booking.end_date)}` : ""
+      booking.end_date
+        ? ` – ${formatDate(booking.end_date)}`
+        : ""
     }`,
     status: booking.status,
     amount: booking.total_amount
+<<<<<<< HEAD
       ? `Rs. ${Number(booking.total_amount).toLocaleString("en-LK",{minimumFractionDigits:2,maximumFractionDigits:2})}`
       : "Not available",
+=======
+      ? `Rs. ${booking.total_amount.toString()}`
+      : "Pending",
   }));
 
+  // Use demo bookings only when there are no real bookings.
+  const demoBookings = decoyBookings.slice(0, 4).map((booking) => ({
+    id: booking.id,
+    sitter: booking.sitter,
+    pet: booking.pet,
+    service: booking.service,
+    dates: booking.dates,
+    status: booking.status,
+    amount: booking.price,
+>>>>>>> origin/dev/chathurya1
+  }));
+
+  const displayedBookings =
+    bookingRows.length > 0 ? bookingRows : demoBookings;
+
   return (
+<<<<<<< HEAD
     <>
       <BookingRefresh />
       <main className="mx-auto max-w-6xl px-5 py-9">
@@ -87,31 +135,52 @@ export default async function OwnerBookingsPage() {
           <p className="text-xs font-bold uppercase tracking-widest text-[#ab3d42]">
             Owner dashboard
           </p>
+=======
+    <div className="flex min-h-screen bg-[#fff8f7]">
+      <OwnerSidebar />
+>>>>>>> origin/dev/chathurya1
 
-          <h1 className="mt-2 text-3xl font-bold text-[#30272a]">
-            My Bookings
-          </h1>
-        </div>
+      <div className="min-w-0 flex-1">
+        <DashboardHeader userName={userName} />
 
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/owner/payments"
-            className="rounded-lg border border-[#ab3d42] bg-white px-5 py-3 text-sm font-semibold text-[#ab3d42] transition hover:bg-[#fff4f2]"
-          >
-            Payment History
-          </Link>
+        <main className="mx-auto max-w-6xl px-5 py-9">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#ab3d42]">
+                Owner dashboard
+              </p>
 
-          <Link
-            href="/owner/bookings/new"
-            className="rounded-lg bg-[#ab3d42] px-5 py-3 text-sm font-semibold text-white"
-          >
-            New booking
-          </Link>
+              <h1 className="mt-2 text-3xl font-bold text-[#30272a]">
+                My Bookings
+              </h1>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/owner/payments"
+                className="rounded-lg border border-[#ab3d42] bg-white px-5 py-3 text-sm font-semibold text-[#ab3d42] transition hover:bg-[#fff4f2]"
+              >
+                Payment History
+              </Link>
+
+              <Link
+                href="/owner/bookings/new"
+                className="rounded-lg bg-[#ab3d42] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#92343a]"
+              >
+                New booking
+              </Link>
+            </div>
           </div>
-      </div>
 
+<<<<<<< HEAD
       <BookingTable bookings={bookingRows} />
     </main>
     </>
+=======
+          <BookingTable bookings={displayedBookings} />
+        </main>
+      </div>
+    </div>
+>>>>>>> origin/dev/chathurya1
   );
 }

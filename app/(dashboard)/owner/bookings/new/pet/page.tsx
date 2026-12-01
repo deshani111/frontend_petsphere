@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -30,7 +29,11 @@ export default function SelectPetPage() {
                   type="button"
                   disabled={!pet.eligibility.eligible} aria-describedby={!pet.eligibility.eligible?"pet-reason-"+petId:undefined} aria-pressed={selected}
                   onClick={() => togglePet(petId)}
+<<<<<<< HEAD
                   className={`disabled:bg-[#f4f4f4] disabled:border-[#dedede] disabled:text-[#737373] disabled:cursor-not-allowed min-h-37.5 rounded-[11px] border bg-white p-3 text-center transition ${
+=======
+                  className={`min-h-[150px] rounded-[11px] border bg-white p-3 text-center transition ${
+>>>>>>> origin/dev/chathurya1
                     selected
                       ? "border-[#A13D3F] ring-1 ring-[#A13D3F]"
                       : "border-[#f0dfdd] hover:border-[#DCC0BF]"
@@ -66,21 +69,36 @@ export default function SelectPetPage() {
               );
             })}
 
+<<<<<<< HEAD
           {(
             <button type="button" onClick={()=>void addPet()}
               className="grid min-h-37.5 place-items-center rounded-[11px] border border-dashed border-[#e7b4ad] bg-white p-3 text-center text-sm text-[#A13D3F] transition hover:bg-[#fff8f7]"
+=======
+          {!isLoading && (
+            <Link
+              href="/owner/pets/add"
+              className="grid min-h-[150px] place-items-center rounded-[11px] border border-dashed border-[#e7b4ad] bg-white p-3 text-center text-sm text-[#A13D3F] transition hover:bg-[#fff8f7]"
+>>>>>>> origin/dev/chathurya1
             >
               + Add another pet
             </button>
           )}
         </div>
 
+<<<<<<< HEAD
         {pets.length === 0 && (
             <p className="mt-3 text-sm text-[#7c7071]">
               You haven&apos;t added any pets yet.
               Add a pet before continuing.
             </p>
           )}
+=======
+        {!isLoading && pets.length === 0 && !error ? (
+          <p className="mt-3 text-sm text-[#7c7071]">
+            You haven&apos;t added any pets yet. Add a pet before continuing.
+          </p>
+        ) : null}
+>>>>>>> origin/dev/chathurya1
 
         <div className="mt-4 flex items-center justify-between border-t border-[#efdcda] pt-3">
           <Link

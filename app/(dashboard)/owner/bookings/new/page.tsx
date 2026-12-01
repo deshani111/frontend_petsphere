@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -132,13 +131,19 @@ export default function NewBookingPage() {
         <div className="mt-4 flex items-center justify-between px-1">
           <Link
             href="/owner/bookings"
-            className="text-[9px] text-[#675c5d]"
+            className="text-[12px] text-[#675c5d]"
           >
             Cancel
           </Link>
 
+<<<<<<< HEAD
           <BookingStepLink step="pet" disabled={!draft.serviceIds.length}
             className="rounded-[7px] bg-[#A13D3F] px-4 py-2 text-[9px] font-bold text-white shadow-[0_5px_10px_rgba(161,61,63,.17)]"
+=======
+          <Link
+            href="/owner/bookings/new/pet"
+            className="rounded-[7px] bg-[#A13D3F] px-4 py-2 text-[11px] font-bold text-white shadow-[0_5px_10px_rgba(161,61,63,.17)] transition hover:bg-[#923638]"
+>>>>>>> origin/dev/chathurya1
           >
             Next <span className="ml-[5px] text-[13px]">→</span>
           </BookingStepLink>
