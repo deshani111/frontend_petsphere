@@ -114,7 +114,9 @@ export default function Home() {
         <div className="hero-overlay" aria-hidden="true" />
 
         <div className="hero-content">
-          <p className="hero-pill">Premium pet care, wherever life takes you</p>
+          <p className="hero-pill">
+            Premium pet care, wherever life takes you
+          </p>
 
           <h1>
             The right care for <span>every pet.</span>
@@ -223,10 +225,12 @@ export default function Home() {
                   sizes="(max-width: 700px) 100vw, 50vw"
                 />
               </div>
+
               <div className="service-body">
                 <span className="service-index-num">
                   {String(i + 1).padStart(2, "0")}
                 </span>
+
                 <h3>{service.title}</h3>
                 <p>{service.description}</p>
                 <Link href="#services">Explore</Link>

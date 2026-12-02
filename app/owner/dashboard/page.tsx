@@ -98,7 +98,6 @@ export default async function OwnerDashboardPage() {
       ? `Rs. ${booking.total_amount.toString()}`
       : "Pending",
   }));
-
   return (
     <DashboardOverview
       userName={userName}

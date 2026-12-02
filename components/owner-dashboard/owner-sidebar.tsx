@@ -130,20 +130,13 @@ export function OwnerSidebar({
     };
   }, [mobileOpen]);
 
-  function isActive(
-    label: string,
-    href: string,
-    activePrefixes?: string[]
-  ) {
-    if (
-      activePrefixes?.some(
-        (prefix) =>
-          pathname === prefix || pathname.startsWith(`${prefix}/`)
-      )
-    ) {
+  function isActive(label: string, href: string, activePrefixes?: string[]) {
+    if (activePrefixes?.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
       return true;
     }
-
+    if (href === homeHref) {
+      return pathname === href;
+    }
     // Marketplace includes both public and owner marketplace pages.
     if (label === "Marketplace") {
       return (
@@ -245,14 +238,13 @@ export function OwnerSidebar({
         />
       )}
 
+      {/* Sidebar */}
       <div
         aria-hidden="true"
-        className={`hidden shrink-0 transition-[width] duration-200 lg:block ${
+        className={`hidden shrink-0 lg:block ${
           collapsed ? "lg:w-19" : "lg:w-62"
         }`}
       />
-
-      {/* Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex w-67 flex-col overflow-y-auto border-r border-[#EEDFE1] bg-white shadow-xl transition-[transform,width] duration-200 lg:fixed lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 lg:shadow-none ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"

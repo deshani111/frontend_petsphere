@@ -1,3 +1,4 @@
+
 import type { ReactNode } from "react";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.

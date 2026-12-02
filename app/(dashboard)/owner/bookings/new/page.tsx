@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -103,7 +102,7 @@ export default function NewBookingPage() {
                       : "border-[#DCC0BF] bg-white text-transparent"
                   }`}
                 >
-                  {isSelected ? "✓" : ""}
+                  {isSelected ? "âœ“" : ""}
                 </span>
 
                 <strong className="mt-10 block text-[14px]">
@@ -121,7 +120,7 @@ export default function NewBookingPage() {
                 >
                   {service.bookable&&service.price?currency(service.price):"Unavailable"}
                   <em hidden={!service.bookable} className="ml-1 text-[10px] font-normal not-italic text-[#6d6263]">
-                    / {service.unit} · {service.basis==="pet"?"per pet":"per booking"}
+                    / {service.unit} Â· {service.basis==="pet"?"per pet":"per booking"}
                   </em>
                 </b>
               </button>
@@ -132,15 +131,16 @@ export default function NewBookingPage() {
         <div className="mt-4 flex items-center justify-between px-1">
           <Link
             href="/owner/bookings"
-            className="text-[9px] text-[#675c5d]"
+            className="text-[12px] text-[#675c5d]"
           >
             Cancel
           </Link>
 
           <BookingStepLink step="pet" disabled={!draft.serviceIds.length}
             className="rounded-[7px] bg-[#A13D3F] px-4 py-2 text-[9px] font-bold text-white shadow-[0_5px_10px_rgba(161,61,63,.17)]"
+
           >
-            Next <span className="ml-[5px] text-[13px]">→</span>
+            Next <span className="ml-[5px] text-[13px]">â†’</span>
           </BookingStepLink>
         </div>
       </section>

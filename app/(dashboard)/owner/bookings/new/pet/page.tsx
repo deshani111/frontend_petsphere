@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -44,7 +43,7 @@ export default function SelectPetPage() {
                     />
                   ) : (
                     <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#fff0ef] text-xl">
-                      🐾
+                      ðŸ¾
                     </span>
                   )}
 
@@ -53,13 +52,13 @@ export default function SelectPetPage() {
                   </strong>
 
                   <span className="text-[10px] text-[#655a5b]">
-                    {pet.breed || pet.species || "Pet"}{pet.age!=null?" · "+pet.age+" years":""}
+                    {pet.breed || pet.species || "Pet"}{pet.age!=null?" Â· "+pet.age+" years":""}
                   </span>
 
                   {!pet.eligibility.eligible&&<p id={"pet-reason-"+petId} className="mt-2 text-[11px] leading-relaxed text-[#656565]">{pet.eligibility.reasonMessage}</p>}
                   {selected ? (
                     <span className="mt-1 block text-[9px] font-semibold text-[#A13D3F]">
-                      ✓ Selected
+                      âœ“ Selected
                     </span>
                   ) : null}
                 </button>
@@ -94,14 +93,14 @@ export default function SelectPetPage() {
             <BookingStepLink
               className="rounded-lg border border-[#DCC0BF] px-3 py-2 text-sm text-[#A13D3F]"
             >
-              ← Previous
+              â† Previous
             </BookingStepLink>
 
             {draft.petIds.length ? (
               <BookingStepLink step="dates"
                 className="rounded-lg bg-[#A13D3F] px-4 py-2 text-sm font-bold text-white"
               >
-                Next →
+                Next â†’
               </BookingStepLink>
             ) : (
               <span className="pointer-events-none rounded-lg bg-[#e8c9c6] px-4 py-2 text-sm text-white">

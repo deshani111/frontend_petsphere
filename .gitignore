@@ -24,6 +24,10 @@ npm-debug.log*
 /.claude
 /.windsurf
 
+.next/
+.next-*/
+node_modules/
+
 .next-clean/
 
 tsconfig.tsbuildinfo

@@ -1,3 +1,4 @@
+
 .registerPage {
   --plum: var(--primary); --plum-dark: var(--primary-deep); --cream: #fcf9f5; --ink: var(--ink-dark);
   height: calc(100dvh - 82px); min-height: 0; padding: clamp(18px, 3vw, 46px); display: grid; place-items: center; background: var(--surface);

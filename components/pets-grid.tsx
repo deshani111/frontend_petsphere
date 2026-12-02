@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -129,6 +128,11 @@ export default function PetsGrid({
               </span>
               ?
             </p>
+            {deleteError ? (
+              <p className="mt-2 text-[11px] text-[#c24a50]">
+                {deleteError}
+              </p>
+            ) : null}
 
             {deleteError ? (
               <p role="alert" className="mt-2 text-xs ps-text-danger">
