@@ -167,15 +167,15 @@ export default function PetCard({
             event.stopPropagation();
             onEdit?.();
           }}
-          className={`flex min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold ps-text-primary transition ${
+          className={`flex min-h-11 items-center justify-center gap-2 px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a13d3f] ${
             isDashboardCard
-              ? "w-1/2 rounded-xl bg-[#fff3f1] transition hover:bg-[#ffe5e1]"
-              : "flex-1 rounded-xl bg-[#fff2ef] hover:bg-[#ffe5df]"
+              ? "w-1/2 rounded-xl bg-[#fff3f1] ps-text-primary hover:bg-[#ffe5e1]"
+              : "flex-1 rounded-xl border border-[#eadbd7] bg-[#fffaf8] text-[#654744] shadow-sm hover:border-[#d7b4ad] hover:bg-white hover:shadow-md"
           }`}
           aria-label={`Edit ${name}`}
         >
-          <Pencil size={14} aria-hidden="true" />
-          {isDashboardCard ? "Edit" : "Edit profile"}
+          <Pencil size={15} aria-hidden="true" />
+          Edit
         </button>
 
         <button
@@ -184,14 +184,15 @@ export default function PetCard({
             event.stopPropagation();
             onDelete?.();
           }}
-          className={`flex min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold ps-text-danger transition ${
+          className={`flex min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a13d3f] ${
             isDashboardCard
               ? "w-1/2 rounded-xl bg-slate-50 text-slate-500 transition hover:bg-rose-50 hover:text-[#b24c54]"
-              : "pet-card-delete size-11 shrink-0 rounded-xl bg-[#f7f5f4] text-slate-500"
+              : "pet-card-delete size-11 shrink-0 rounded-xl border border-[#f0d7d5] bg-[#fff5f4] text-[#a13d3f] hover:border-[#b24c54]"
           }`}
           aria-label={`Delete ${name}`}
+          title={`Delete ${name}`}
         >
-          <Trash2 size={14} aria-hidden="true" />
+          <Trash2 size={15} aria-hidden="true" />
           {isDashboardCard ? "Delete" : null}
         </button>
       </div>

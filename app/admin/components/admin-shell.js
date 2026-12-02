@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import styles from "./admin-shell.module.css";
 import { OwnerSidebar } from "../../../components/owner-dashboard/owner-sidebar";
@@ -117,7 +116,6 @@ function getRoleLabel(role) {
 }
 
 export default function AdminShell({ admin, children }) {
-  const router = useRouter();
   const [pendingAds, setPendingAds] = useState(0);
   const name = admin.fullName || "Admin User";
   const roleLabel = getRoleLabel(admin.role);
@@ -125,14 +123,6 @@ export default function AdminShell({ admin, children }) {
   useEffect(() => {
     fetch("/api/admin/ads?status=pending").then((response) => response.ok ? response.json() : []).then((ads) => setPendingAds(Array.isArray(ads) ? ads.length : 0)).catch(() => {});
   }, []);
-
-  async function handleLogout() {
-    const response = await fetch("/api/auth/logout", { method: "POST" });
-    if (response.ok) {
-      router.replace("/login");
-      router.refresh();
-    }
-  }
 
   const sidebarItems = navigationItems.map((item) => ({
     ...item,
@@ -147,7 +137,6 @@ export default function AdminShell({ admin, children }) {
         navigationLabel="Admin navigation"
         navigationId="admin-sidebar-navigation"
         navigationName="admin"
-        onLogout={handleLogout}
       />
       <main className={styles.mainContent}>
       <header className={styles.topBar}>

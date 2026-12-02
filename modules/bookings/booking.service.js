@@ -159,106 +159,10 @@ export async function createOwnerBooking(ownerId,input) {
 export async function listOwnerBookings(ownerId) {
   return prisma.booking.findMany({where:{owner_id:ownerId},include:bookingInclude,orderBy:{booking_id:"desc"}});
 }
-
-export async function createOwnerBooking(ownerId, input, idempotencyKey) {
-  const service = typeof input.service === "string" ? input.service.toLowerCase() : "";
-  const petId = parseId(input.petId);
-  const startDate = parseDate(input.startDate);
-  const endDate = input.endDate ? parseDate(input.endDate) : null;
-  const notes = typeof input.notes === "string" ? input.notes.trim() : "";
-
-  if (!petId || !PRICES[service] || !startDate) {
-    return { error: "Please complete the service, pet, and date steps.", status: 400 };
-  }
-  if (input.endDate && !endDate) {
-    return { error: "Please select a valid date range.", status: 400 };
-  }
-  if (endDate && endDate < startDate) {
-    return { error: "Please select a valid date range.", status: 400 };
-  }
-
-  const [pet, serviceType] = await Promise.all([
-    prisma.pet.findFirst({
-      where: { pet_id: petId, owner_id: ownerId },
-      select: { pet_id: true },
-    }),
-    prisma.service_type.findFirst({
-      where: { name: { equals: service, mode: "insensitive" } },
-      select: { service_type_id: true },
-    }),
-  ]);
-
-  if (!pet) {
-    return { error: "The selected pet does not belong to this account.", status: 403 };
-  }
-  if (!serviceType) {
-    return { error: "The selected service is not available.", status: 400 };
-  }
-
-  const days = endDate
-    ? Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / 86_400_000))
-    : 1;
-
-  const existingKey = await prisma.bookingIdempotencyKey.findUnique({
-    where: {
-      ownerId_scope_key: {
-        ownerId,
-        scope: "booking.create",
-        key: idempotencyKey,
-      },
-    },
-    select: { bookingId: true, expiresAt: true },
-  });
-  if (existingKey && existingKey.expiresAt > new Date()) {
-    return { bookingId: existingKey.bookingId.toString() };
-  }
-
-  try {
-    const bookingId = await prisma.$transaction(async (tx) => {
-      const booking = await tx.booking.create({
-        data: {
-          owner_id: ownerId,
-          pet_id: petId,
-          service_type_id: serviceType.service_type_id,
-          start_date: startDate,
-          end_date: endDate,
-          notes: notes || null,
-          status: "pending",
-          total_amount: PRICES[service] * (service === "boarding" ? days : 1),
-        },
-        select: { booking_id: true },
-      });
-
-      await tx.bookingIdempotencyKey.create({
-        data: {
-          ownerId,
-          scope: "booking.create",
-          key: idempotencyKey,
-          bookingId: booking.booking_id,
-          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-        },
-      });
-      return booking.booking_id;
-    });
-
-    return { bookingId: bookingId.toString() };
-  } catch (error) {
-    if (error?.code === "P2002") {
-      const replay = await prisma.bookingIdempotencyKey.findUnique({
-        where: {
-          ownerId_scope_key: {
-            ownerId,
-            scope: "booking.create",
-            key: idempotencyKey,
-          },
-        },
-        select: { bookingId: true },
-      });
-      if (replay) return { bookingId: replay.bookingId.toString() };
-    }
-    throw error;
-  }
+export async function getOwnerBooking(ownerId,id) {
+  return prisma.booking.findFirst({where:{owner_id:ownerId,booking_id:identifier(id)},include:bookingInclude});
 }
+
 export async function listSitterBookings(sitterId,where={}) {
   return (await prisma.booking.findMany({where:{...where,sitter_id:sitterId},include:bookingInclude,orderBy:{booking_id:"desc"}})).map(formatBooking);
 }

@@ -296,14 +296,14 @@ export function PetFamilyPage({
         >
           <div
             aria-label="Filter and search pets"
-            className="border-b border-[#f1e7e4] bg-[#fffaf8] px-3 py-2 sm:px-4"
+            className="border-b border-[#eee4e1] bg-gradient-to-r from-[#fffaf8] to-white px-4 py-4 sm:px-6"
           >
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
               {/* Category Filters */}
               <div
                 role="group"
                 aria-label="Filter pets by species"
-                className="flex w-fit max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-full bg-[#f5eeeb] p-0.5"
+                className="flex w-fit max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-2xl border border-[#eee4e1] bg-[#f8f4f2] p-1"
               >
                 {categoryOptions.map((option) => (
                   <button
@@ -311,17 +311,17 @@ export function PetFamilyPage({
                     type="button"
                     onClick={() => setCategory(option.key)}
                     aria-pressed={category === option.key}
-                    className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a13d3f] ${
+                    className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a13d3f] ${
                       category === option.key
-                        ? "bg-white text-[#a13d3f] shadow-[0_2px_8px_rgba(70,46,42,.1)] ring-1 ring-black/[.03]"
-                        : "text-slate-600 hover:bg-white/60 hover:text-[#302323]"
+                        ? "bg-[#a13d3f] text-white shadow-[0_3px_9px_rgba(112,43,45,.2)]"
+                        : "text-[#665451] hover:bg-white hover:text-[#302323]"
                     }`}
                   >
                     {option.label}
-                    <span className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                    <span className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs leading-none ${
                       category === option.key
-                        ? "bg-[#fff0ec] text-[#a13d3f]"
-                        : "bg-white/70 text-slate-500"
+                        ? "bg-white/15 text-white"
+                        : "bg-[#eee7e4] text-[#74635f]"
                     }`}>
                       {option.count}
                     </span>
@@ -330,21 +330,21 @@ export function PetFamilyPage({
               </div>
 
               {/* Search and Sorting */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 text-slate-500 transition hover:bg-white/70 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#a13d3f]/[.12] sm:w-64 sm:flex-none">
-                  <Search size={16} />
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center xl:w-auto">
+                <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-[#e9dfdc] bg-white px-3 text-[#806d68] shadow-sm transition focus-within:border-[#c98e88] focus-within:ring-4 focus-within:ring-[#a13d3f]/[.08] sm:w-64 sm:flex-none xl:w-72">
+                  <Search size={17} aria-hidden="true" />
 
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Search pets by name..."
                     aria-label="Search pets by name"
-                    className="min-w-0 flex-1 bg-transparent text-[13px] text-slate-800 outline-none placeholder:text-slate-400"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-[#302323] outline-none placeholder:text-[#9b8984]"
                   />
                 </label>
 
-                <label className="flex h-9 items-center gap-2 rounded-xl px-2.5 text-slate-500 transition hover:bg-white/70 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#a13d3f]/[.12]">
-                  <SlidersHorizontal size={15} />
+                <label className="flex h-11 min-w-0 items-center gap-2 rounded-xl border border-[#e9dfdc] bg-white px-3 text-[#806d68] shadow-sm transition hover:border-[#d8c3be] focus-within:border-[#c98e88] focus-within:ring-4 focus-within:ring-[#a13d3f]/[.08]">
+                  <SlidersHorizontal size={16} aria-hidden="true" />
 
                   <select
                     value={sort}
@@ -352,7 +352,7 @@ export function PetFamilyPage({
                       setSort(event.target.value as "recent" | "name")
                     }
                     aria-label="Sort pets"
-                    className="min-w-0 bg-transparent text-[13px] font-medium text-slate-700 outline-none"
+                    className="min-w-0 cursor-pointer bg-transparent text-sm font-semibold text-[#493936] outline-none"
                   >
                     <option value="recent">Recently Added</option>
                     <option value="name">Name A–Z</option>
