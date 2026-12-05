@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { combinePetNotes } from "../../../../lib/pet-notes";
+import { getApiMessage } from "../../../../lib/pet-api";
 type AddPetForm = {
   pet_name: string;
   species: string;
@@ -67,13 +68,18 @@ function validatePetWeight(value: string) {
   const weight = Number(trimmed);
   return weight > 0 && weight <= 200;
 }
-function validatePetFile(file: File | null, maxSizeMB = 5) {
+function validatePetFile(file: File | null, field: "photo" | "medical_report") {
   if (!file) return "";
-  if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "application/pdf"].includes(file.type)) {
-    return "Please upload a valid image or PDF file.";
+  const allowedTypes = field === "photo"
+    ? ["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp"]
+    : ["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "application/pdf"];
+  if (!allowedTypes.includes(file.type)) {
+    return field === "photo"
+      ? "Please upload a JPEG, PNG, WEBP, GIF, or BMP image."
+      : "Please upload a JPEG, PNG, WEBP, GIF, BMP, or PDF file.";
   }
-  if (file.size > maxSizeMB * 1024 * 1024) {
-    return `File size must be ${maxSizeMB}MB or less.`;
+  if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+    return "File size must be between 1 byte and 5MB.";
   }
   return "";
 }
@@ -207,7 +213,7 @@ function AddPetPage() {
     file: File,
     setPreview: (value: string) => void,
   ) => {
-    const fileError = validatePetFile(file, key === "photo" ? 5 : 10);
+    const fileError = validatePetFile(file, key);
     setErrors((current) => ({
       ...current,
       [key]: fileError || undefined,
@@ -290,11 +296,11 @@ function AddPetPage() {
       nextErrors.last_dental_check = validationMessages.last_dental_check;
     }
     if (photoFile) {
-      const photoError = validatePetFile(photoFile, 5);
+      const photoError = validatePetFile(photoFile, "photo");
       if (photoError) nextErrors.photo = photoError;
     }
     if (medicalReportFile) {
-      const reportError = validatePetFile(medicalReportFile, 10);
+      const reportError = validatePetFile(medicalReportFile, "medical_report");
       if (reportError) nextErrors.medical_report = reportError;
     }
     setErrors(nextErrors);
@@ -314,16 +320,28 @@ function AddPetPage() {
             method: "POST",
             body: formData,
           });
-          if (response.ok) break;
         } catch {
-          response = null;
+          if (attempt === 2) {
+            throw new Error(`Could not upload ${label}. Please check your connection and try again.`);
+          }
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          continue;
+        }
+
+        if (response.ok) break;
+        const message = await getApiMessage(response);
+        if (response.status < 500 || attempt === 2) {
+          throw new Error(message || `Could not upload ${label}. Please try again.`);
         }
         if (attempt === 1) {
           await new Promise((resolve) => setTimeout(resolve, 500));
         }
       }
       if (!response?.ok) {
-        throw new Error(`Could not upload ${label}. Please try again.`);
+        if (!response) {
+          throw new Error(`Could not upload ${label}. Please try again.`);
+        }
+        throw new Error(await getApiMessage(response));
       }
       const result: { url?: unknown } = await response.json();
       if (typeof result.url !== "string" || !result.url) {
@@ -416,7 +434,7 @@ function AddPetPage() {
                         Upload Photo
                       </span>
                     )}
-                    <input type="file" accept="image/*" className="sr-only" onChange={handlePetPhotoChange} />
+                    <input type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp" className="sr-only" onChange={handlePetPhotoChange} />
                   </label>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -571,8 +589,8 @@ function AddPetPage() {
                           </svg>
                         </span>
                         <span className="text-sm font-semibold">Click to upload a medical record</span>
-                        <span className="mt-1 text-xs text-[#857a7d]">JPEG, PNG, WEBP, GIF, BMP, or PDF up to 10 MB</span>
-                        <input type="file" accept="image/*,.pdf" className="sr-only" onChange={handleMedicalReportChange} />
+                        <span className="mt-1 text-xs text-[#857a7d]">JPEG, PNG, WEBP, GIF, BMP, or PDF up to 5 MB</span>
+                        <input type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.pdf" className="sr-only" onChange={handleMedicalReportChange} />
                       </label>
                       {medicalReportFile ? (
                         <div className="mt-3 flex items-center gap-3 rounded-lg border border-[#f0dede] bg-white p-3">

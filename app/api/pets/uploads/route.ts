@@ -10,6 +10,8 @@ const ALLOWED_TYPES = new Map([
   ["image/jpeg", ".jpg"],
   ["image/png", ".png"],
   ["image/webp", ".webp"],
+  ["image/gif", ".gif"],
+  ["image/bmp", ".bmp"],
   ["application/pdf", ".pdf"],
 ]);
 const MAX_SIZE_BYTES = 5 * 1024 * 1024;
@@ -32,14 +34,14 @@ export async function POST(request: Request) {
     const extension = ALLOWED_TYPES.get(file.type);
     if (!extension) {
       return NextResponse.json(
-        { message: "Only JPEG, PNG, WEBP, or PDF files are allowed." },
+        { message: "Only JPEG, PNG, WEBP, GIF, BMP, or PDF files are allowed." },
         { status: 400 }
       );
     }
 
     if (file.size === 0 || file.size > MAX_SIZE_BYTES) {
       return NextResponse.json(
-        { message: "The file must be smaller than 5MB." },
+        { message: "The file must be between 1 byte and 5MB." },
         { status: 400 }
       );
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -12,7 +13,6 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { developmentVerifications } from "./development-verifications";
 import styles from "./page.module.css";
 
 const formatDate = (date) =>
@@ -22,22 +22,58 @@ const formatDate = (date) =>
     year: "numeric",
   }).format(new Date(date));
 
+const documentLabel = (type) =>
+  type
+    .split("_")
+    .map((word) => word.toUpperCase() === "NIC" ? "NIC" : word[0].toUpperCase() + word.slice(1))
+    .join(" ");
+
 export default function PendingVerificationsPage() {
+  const [applications, setApplications] = useState([]);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("newest");
   const [modal, setModal] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [approvingId, setApprovingId] = useState(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const dialogCloseRef = useRef(null);
   const returnFocusRef = useRef(null);
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadApplications() {
+      setLoading(true);
+      setError("");
+      try {
+        const response = await fetch("/api/admin/users/pending-verifications", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Verification queue could not be loaded.");
+        setApplications(data.records);
+      } catch (loadError) {
+        if (loadError.name !== "AbortError") {
+          setError(loadError.message || "Verification queue could not be loaded.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    loadApplications();
+    return () => controller.abort();
+  }, []);
+
   const records = useMemo(
     () =>
-      developmentVerifications
-        .filter(
-          (item) =>
-            !search ||
-            `${item.name} ${item.id}`.toLowerCase().includes(search.toLowerCase()),
+      applications
+        .filter((item) =>
+          !search || `${item.name} ${item.email} ${item.id}`.toLowerCase().includes(search.toLowerCase()),
         )
         .filter((item) => status === "all" || item.status === status)
         .sort((a, b) =>
@@ -47,21 +83,14 @@ export default function PendingVerificationsPage() {
               ? new Date(a.applied) - new Date(b.applied)
               : new Date(b.applied) - new Date(a.applied),
         ),
-    [search, status, sort],
+    [applications, search, status, sort],
   );
-  const pending = developmentVerifications.filter(
-    (item) => item.status === "pending",
-  ).length;
-  const inReview = developmentVerifications.length - pending;
+  const pending = applications.filter((item) => item.status === "pending").length;
+  const inReview = applications.filter((item) => item.status === "in_review").length;
   const stats = [
     { label: "Pending", value: pending, Icon: Clock3, tone: "pendingTone" },
     { label: "In review", value: inReview, Icon: CircleDot, tone: "reviewTone" },
-    {
-      label: "Showing",
-      value: records.length,
-      Icon: Check,
-      tone: "showingTone",
-    },
+    { label: "Showing", value: records.length, Icon: Check, tone: "showingTone" },
   ];
 
   useEffect(() => {
@@ -88,9 +117,36 @@ export default function PendingVerificationsPage() {
     };
   }, [modal]);
 
-  const openModal = (nextModal) => {
+  const openModal = (record) => {
     returnFocusRef.current = document.activeElement;
-    setModal(nextModal);
+    setError("");
+    setSuccess("");
+    setModal(record);
+  };
+
+  const approve = async (record) => {
+    setApprovingId(record.id);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch(
+        `/api/admin/users/pending-verifications/${record.kind}/${record.applicantId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "approve" }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Verification could not be approved.");
+      setApplications((current) => current.filter((item) => item.id !== record.id));
+      setSuccess(`${record.name}: ${data.message}`);
+      setModal(null);
+    } catch (approvalError) {
+      setError(approvalError.message || "Verification could not be approved.");
+    } finally {
+      setApprovingId(null);
+    }
   };
 
   return (
@@ -107,10 +163,10 @@ export default function PendingVerificationsPage() {
             <span>Trust &amp; Safety</span>
           </div>
           <h1 id="verification-title">Verification queue</h1>
-          <p>Review sitter applications and help keep the PetSphere community safe.</p>
+          <p>Review submitted owner and sitter identity documents.</p>
         </div>
-        <div className={styles.queueBadge} aria-label={`${developmentVerifications.length} applications in queue`}>
-          <span>{developmentVerifications.length}</span>
+        <div className={styles.queueBadge} aria-label={`${applications.length} applications in queue`}>
+          <span>{applications.length}</span>
           <span>in the queue</span>
         </div>
       </header>
@@ -129,6 +185,9 @@ export default function PendingVerificationsPage() {
         ))}
       </div>
 
+      {error && <p className={styles.feedbackError} role="alert">{error}</p>}
+      {success && <p className={styles.feedbackSuccess} role="status">{success}</p>}
+
       <form
         className={styles.toolbar}
         role="search"
@@ -139,17 +198,15 @@ export default function PendingVerificationsPage() {
       >
         <label className={styles.search}>
           <Search size={18} aria-hidden="true" />
-          <span className={styles.visuallyHidden}>Search applicant name or ID</span>
+          <span className={styles.visuallyHidden}>Search applicant name or email</span>
           <input
             type="search"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Search applicants by name or ID"
+            placeholder="Search applicants by name or email"
           />
         </label>
-        <button className={styles.searchButton} type="submit">
-          Search
-        </button>
+        <button className={styles.searchButton} type="submit">Search</button>
         <label className={styles.filterLabel}>
           <span>Status</span>
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -188,138 +245,128 @@ export default function PendingVerificationsPage() {
               <tr>
                 <th scope="col">Applicant</th>
                 <th className={styles.submittedColumn} scope="col">Submitted</th>
+                <th scope="col">Role</th>
                 <th scope="col">Status</th>
                 <th className={styles.actionsHeading} scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {records.map((record) => {
-                const isInReview = record.status === "in_review";
-                return (
-                  <tr key={record.id}>
-                    <td>
-                      <div className={styles.person}>
-                        <span className={styles.avatar} aria-hidden="true">
-                          {record.name
-                            .split(" ")
-                            .map((word) => word[0])
-                            .join("")}
-                        </span>
-                        <div className={styles.personDetails}>
-                          <strong>{record.name}</strong>
-                          <small>
-                            {record.id}
-                            <span className={styles.mobileDate}>
-                              {" · "}Submitted {formatDate(record.applied)}
-                            </span>
-                          </small>
-                        </div>
-                      </div>
-                    </td>
-                    <td className={styles.submittedColumn}>
-                      {formatDate(record.applied)}
-                    </td>
-                    <td>
-                      <span
-                        className={`${styles.status} ${
-                          isInReview ? styles.inReview : styles.pendingStatus
-                        }`}
-                      >
-                        <span aria-hidden="true" />
-                        {isInReview ? "In review" : "Pending"}
+              {records.map((record) => (
+                <tr key={record.id}>
+                  <td>
+                    <div className={styles.person}>
+                      <span className={styles.avatar} aria-hidden="true">
+                        {record.name.split(" ").map((word) => word[0]).join("")}
                       </span>
-                    </td>
-                    <td className={styles.actionsCell}>
-                      <div className={styles.actions}>
-                        <button
-                          className={styles.reviewButton}
-                          type="button"
-                          onClick={() => openModal({ type: "details", record })}
-                        >
-                          <Eye size={16} aria-hidden="true" />
-                          Review
-                        </button>
-                        <button
-                          className={styles.approve}
-                          type="button"
-                          aria-label={`Preview approval for ${record.name}`}
-                          onClick={() => openModal({ type: "approve", record })}
-                        >
-                          <Check size={17} aria-hidden="true" />
-                        </button>
-                        <button
-                          className={styles.reject}
-                          type="button"
-                          aria-label={`Preview rejection for ${record.name}`}
-                          onClick={() => openModal({ type: "reject", record })}
-                        >
-                          <X size={17} aria-hidden="true" />
-                        </button>
+                      <div className={styles.personDetails}>
+                        <strong>{record.name}</strong>
+                        <small>{record.email}</small>
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                    </div>
+                  </td>
+                  <td className={styles.submittedColumn}>{formatDate(record.applied)}</td>
+                  <td>{record.kind === "sitter" ? "Pet sitter" : "Pet owner"}</td>
+                  <td>
+                    <span className={`${styles.status} ${record.status === "in_review" ? styles.inReview : styles.pendingStatus}`}>
+                      <span aria-hidden="true" />
+                      {record.status === "in_review" ? "In review" : "Pending"}
+                    </span>
+                  </td>
+                  <td className={styles.actionsCell}>
+                    <div className={styles.actions}>
+                      <button
+                        className={styles.reviewButton}
+                        type="button"
+                        onClick={() => openModal(record)}
+                      >
+                        <Eye size={16} aria-hidden="true" />
+                        Review documents
+                      </button>
+                      <button
+                        className={styles.approve}
+                        type="button"
+                        disabled={approvingId === record.id}
+                        aria-label={`Approve verification for ${record.name}`}
+                        onClick={() => approve(record)}
+                      >
+                        <Check size={17} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
-          {!records.length && (
+          {loading && <div className={styles.empty}><strong>Loading verification applications…</strong></div>}
+          {!loading && !records.length && (
             <div className={styles.empty}>
               <Search size={22} aria-hidden="true" />
               <strong>No applications found</strong>
-              <span>Try changing your search or status filter.</span>
+              <span>{applications.length ? "Try changing your search or status filter." : "Submitted verification documents will appear here."}</span>
             </div>
           )}
         </div>
         <footer className={styles.pagination}>
-          Showing <strong>{records.length}</strong> of{" "}
-          <strong>{developmentVerifications.length}</strong> applications
+          Showing <strong>{records.length}</strong> of <strong>{applications.length}</strong> applications
         </footer>
       </article>
 
       {modal && (
-        <div
-          className={styles.modalBackdrop}
-          onClick={() => setModal(null)}
-        >
+        <div className={styles.modalBackdrop} onClick={() => setModal(null)}>
           <section
             className={styles.modal}
             role="dialog"
             aria-modal="true"
             aria-labelledby="verification-dialog-title"
-            aria-describedby="verification-dialog-description"
             onClick={(event) => event.stopPropagation()}
           >
-            <span className={styles.modalIcon}>
-              {modal.type === "approve" ? (
-                <Check size={20} aria-hidden="true" />
-              ) : modal.type === "reject" ? (
-                <X size={20} aria-hidden="true" />
-              ) : (
-                <Eye size={20} aria-hidden="true" />
-              )}
-            </span>
-            <h2 id="verification-dialog-title">
-              {modal.type === "details"
-                ? "Application preview"
-                : modal.type === "approve"
-                  ? "Approval preview"
-                  : "Rejection preview"}
-            </h2>
-            <p id="verification-dialog-description">
-              {modal.type === "details"
-                ? `${modal.record.name} submitted an application on ${formatDate(modal.record.applied)}.`
-                : `This preview does not change ${modal.record.name}'s application.`}
-            </p>
-            <span className={styles.previewNotice}>
-              Review actions are preview-only and are not submitted.
-            </span>
-            <div className={styles.modalActions}>
+            <div className={styles.modalHeading}>
+              <div>
+                <h2 id="verification-dialog-title">Review {modal.name}&apos;s documents</h2>
+                <p>{modal.kind === "sitter" ? "Pet sitter" : "Pet owner"} · Submitted {formatDate(modal.applied)}</p>
+              </div>
               <button
                 ref={dialogCloseRef}
+                className={styles.closeModal}
                 type="button"
+                aria-label="Close document review"
                 onClick={() => setModal(null)}
               >
-                Close preview
+                <X size={20} aria-hidden="true" />
+              </button>
+            </div>
+            {error && <p className={styles.feedbackError} role="alert">{error}</p>}
+            <div className={styles.documentGrid}>
+              {modal.documents.map((document) => (
+                <figure className={styles.documentCard} key={document.id}>
+                  <figcaption>
+                    <strong>{documentLabel(document.type)}</strong>
+                    <span>Uploaded {formatDate(document.submittedAt)}</span>
+                  </figcaption>
+                  <a href={document.url} target="_blank" rel="noreferrer">
+                    <Image
+                      src={document.url}
+                      alt={`${documentLabel(document.type)} verification document for ${modal.name}`}
+                      width={640}
+                      height={420}
+                      unoptimized
+                    />
+                  </a>
+                </figure>
+              ))}
+            </div>
+            <div className={styles.modalActions}>
+              <button className={styles.cancelButton} type="button" onClick={() => setModal(null)}>
+                Close
+              </button>
+              <button
+                className={styles.confirmApprove}
+                type="button"
+                disabled={approvingId === modal.id}
+                onClick={() => approve(modal)}
+              >
+                <Check size={17} aria-hidden="true" />
+                {approvingId === modal.id ? "Approving…" : "Approve verification"}
               </button>
             </div>
           </section>

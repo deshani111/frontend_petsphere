@@ -21,6 +21,7 @@ const SERVICE_CATALOG = [
   {
     key: "sitting",
     name: "Pet Sitting",
+    unit: "day",
     aliases: [],
     description: "Daytime companionship, feeding, and attentive care at home.",
     icon: PawPrint,
@@ -28,6 +29,7 @@ const SERVICE_CATALOG = [
   {
     key: "boarding",
     name: "Pet Boarding",
+    unit: "day",
     aliases: [],
     description: "A safe, comfortable stay with care throughout the day and night.",
     icon: Home,
@@ -35,6 +37,7 @@ const SERVICE_CATALOG = [
   {
     key: "training",
     name: "Pet Training",
+    unit: "session",
     aliases: ["Training Session"],
     description: "Positive guidance for obedience, manners, and better routines.",
     icon: Dumbbell,
@@ -42,6 +45,7 @@ const SERVICE_CATALOG = [
   {
     key: "grooming",
     name: "Pet Grooming",
+    unit: "session",
     aliases: ["Grooming Session"],
     description: "Bathing, brushing, and gentle grooming for a healthier coat.",
     icon: Scissors,
@@ -49,6 +53,7 @@ const SERVICE_CATALOG = [
   {
     key: "walking",
     name: "Dog Walking",
+    unit: "session",
     aliases: [],
     description: "Reliable walks tailored to your dog's pace and energy.",
     icon: Footprints,
@@ -177,7 +182,7 @@ export default function MyServicesPage() {
         name: modal.name,
         description: modal.description,
         price,
-        unit: "session",
+        unit: modal.unit,
         active: true,
       };
       const response = current.id
@@ -197,7 +202,7 @@ export default function MyServicesPage() {
         ...currentServices,
         [modal.key]: { id: nextId, selected: true, price: String(price) },
       }));
-      setMessage(`${modal.name} is now active at LKR ${price.toLocaleString("en-LK")}.`);
+      setMessage(`${modal.name} is now active at LKR ${price.toLocaleString("en-LK")} per ${modal.unit}.`);
       setModal(null);
       setModalPrice("");
     } catch (reason) {
@@ -252,7 +257,7 @@ export default function MyServicesPage() {
               </span>
             </div>
             <p className={styles.headerSubtitle}>
-              Activate the services you offer and set your standard price per session.
+              Activate your services and set a daily or per-session rate.
             </p>
           </div>
 
@@ -324,7 +329,7 @@ export default function MyServicesPage() {
                         onClick={() => openModal(service)}
                         aria-label={`Edit price for ${service.name}`}
                       >
-                        <span>Price per session</span>
+                        <span>Price per {service.unit}</span>
                         <strong>LKR {Number(value.price).toLocaleString("en-LK")}</strong>
                         <Pencil size={14} />
                       </button>
@@ -369,11 +374,11 @@ export default function MyServicesPage() {
             <p className={styles.modalEyebrow}>Service pricing</p>
             <h2 id="price-modal-title">{modal.name}</h2>
             <p className={styles.modalDescription}>
-              Set the amount pet owners will pay for one session.
+              Set the amount pet owners will pay per {modal.unit}.
             </p>
             <form onSubmit={saveModalPrice}>
               <label className={styles.modalLabel} htmlFor="service-price">
-                Price per Session (LKR)
+                Price per {modal.unit} (LKR)
               </label>
               <div className={`${styles.modalInput} ${modalError ? styles.inputInvalid : ""}`}>
                 <span>LKR</span>

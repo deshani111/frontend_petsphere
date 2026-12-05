@@ -13,7 +13,7 @@ export function readPetPolicy(value:unknown):PetPolicy|null{
 }
 export function evaluatePet(pet:{species:unknown;breed?:unknown;age?:unknown;weight_kg?:unknown},policy:PetPolicy|null):Eligibility{
  const no=(reasonCode:string,reasonMessage:string)=>({eligible:false,reasonCode,reasonMessage});
- if(!policy)return no('PREFERENCES_MISSING','This sitter has not configured accepted pets yet.');
+ if(!policy)return {eligible:true,reasonCode:'PREFERENCES_UNCONFIGURED',reasonMessage:'This sitter has not configured accepted pets yet. Your booking request will need the sitter to confirm.'};
  const species=speciesKey(pet.species);
  if(!species)return no('SPECIES_MISSING','Add this pet’s species to check eligibility.');
  if(!policy.species.includes(species))return no('SPECIES_UNSUPPORTED',`This sitter doesn't accept ${species==='other'?'this pet type':species+'s'}.`);

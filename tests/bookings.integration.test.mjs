@@ -9,24 +9,26 @@ import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { PrismaClient } from "../app/generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { calculateLines,sanitizeDraft,exceedsCapacity,unitOf } from "../modules/bookings/booking-rules.mjs";
+import { calculateLines,inclusiveDayCount,sanitizeDraft,exceedsCapacity,serviceDateMode,unitOf } from "../modules/bookings/booking-rules.mjs";
 
 const fixtureDraft=(date="2027-01-04")=>({
  serviceIds:["1","2"],petIds:["1","2"],startDate:date,endDate:"2027-01-07",dropOff:"09:00",pickUp:"17:00",
  schedules:{"2":{date,time:"10:00",duration:60}},notes:{health:"No chicken"},petNotes:{"2":{health:"Medication with food"}},
 });
-test("pricing uses exact minor units, each service unit and explicit per-pet basis",()=>{
+test("pricing uses exact minor units, inclusive service days and explicit per-pet basis",()=>{
  const draft=sanitizeDraft(fixtureDraft());
  const offerings=[
  {service_type_id:1n,service_type:{name:"Boarding"},price:"8500.10",pricing_unit:"night",pricing_basis:"booking",duration_minutes:60,is_active:true},
- {service_type_id:2n,service_type:{name:"Grooming"},price:"3000.05",pricing_unit:"session",pricing_basis:"pet",duration_minutes:60,is_active:true},
+ {service_type_id:2n,service_type:{name:"Custom Care"},price:"3000.05",pricing_unit:"session",pricing_basis:"pet",duration_minutes:60,is_active:true},
  ];
  const result=calculateLines(draft,offerings,new Date("2027-01-01"));
- assert.equal(result.total,"31500.40");
- assert.equal(result.lines[0].quantity,3);
+ assert.equal(result.total,"40000.50");
+ assert.equal(result.lines[0].unit,"day");
+ assert.equal(result.lines[0].quantity,4);
  assert.equal(result.lines[0].petMultiplier,1);
  assert.equal(result.lines[1].quantity,1);
  assert.equal(result.lines[1].petMultiplier,2);
+ assert.equal(result.lines[1].basis,"pet");
  assert.equal(result.fee,"0.00");
  assert.equal(unitOf("per hours"),"hour");
  assert.equal(exceedsCapacity([{start:0,end:10,weight:1},{start:10,end:20,weight:1}],1),false);
@@ -35,8 +37,60 @@ test("pricing uses exact minor units, each service unit and explicit per-pet bas
  assert.throws(()=>sanitizeDraft({...draft,startDate:"2027-02-30"}));
  assert.throws(()=>calculateLines({...draft,startDate:"2020-01-01"},offerings));
  assert.throws(()=>calculateLines(draft,[offerings[0]],new Date("2027-01-01")));
- assert.equal(calculateLines({...draft,serviceIds:["2"],schedules:{"2":{date:"2027-01-04",time:"10:00",duration:120}}},
-   [{...offerings[1],pricing_unit:"hour"}],new Date("2027-01-01")).total,"12000.20");
+ assert.equal(calculateLines({...draft,serviceIds:["2"],startDate:null,endDate:null,schedules:{"2":{date:"2027-01-04",time:"10:00",duration:120}}},
+   [{...offerings[1],service_type:{name:"Hourly Care"},pricing_unit:"hour"}],new Date("2027-01-01")).total,"12000.20");
+});
+
+test("each named service uses its required date mode and rate calculation",()=>{
+ const offerings=[
+  {service_type_id:1n,service_type:{name:"Pet Sitting"},price:"5000.00",pricing_unit:"session",pricing_basis:"pet",duration_minutes:60,is_active:true},
+  {service_type_id:2n,service_type:{name:"Pet Boarding"},price:"8500.00",pricing_unit:"night",pricing_basis:"booking",duration_minutes:60,is_active:true},
+  {service_type_id:3n,service_type:{name:"Pet Walking"},price:"4000.00",pricing_unit:"hour",pricing_basis:"booking",duration_minutes:60,is_active:true},
+  {service_type_id:4n,service_type:{name:"Dog Training"},price:"6000.00",pricing_unit:"session",pricing_basis:"booking",duration_minutes:60,is_active:true},
+  {service_type_id:5n,service_type:{name:"Pet Grooming"},price:"3000.00",pricing_unit:"session",pricing_basis:"pet",duration_minutes:60,is_active:true},
+ ];
+ const rangeDraft={serviceIds:["1"],petIds:["1","2"],startDate:"2027-12-05",endDate:"2027-12-08",dropOff:"09:00",pickUp:"17:00",schedules:{}};
+ const sitting=calculateLines(rangeDraft,offerings,new Date("2027-12-01"));
+ assert.equal(sitting.lines[0].quantity,4);
+ assert.equal(sitting.lines[0].petMultiplier,1);
+ assert.equal(sitting.lines[0].total,"20000.00");
+ const boarding=calculateLines({...rangeDraft,serviceIds:["2"]},offerings,new Date("2027-12-01"));
+ assert.equal(boarding.lines[0].quantity,4);
+ assert.equal(boarding.lines[0].total,"34000.00");
+ assert.equal(inclusiveDayCount("2027-12-05","2027-12-08"),4);
+ assert.equal(inclusiveDayCount("2027-12-05","2027-12-05"),1);
+
+ for(const [id,total] of [["3","4000.00"],["4","6000.00"],["5","3000.00"]]){
+  const session=calculateLines({
+   serviceIds:[id],petIds:id==="5"?["1","2"]:["1"],startDate:null,endDate:null,dropOff:"09:00",pickUp:"17:00",
+   schedules:{[id]:{date:"2027-12-05",time:"10:00",duration:60}},
+  },offerings,new Date("2027-12-01"));
+  assert.equal(session.lines[0].unit,"session");
+  assert.equal(session.lines[0].quantity,1);
+  if(id==="5")assert.equal(session.lines[0].petMultiplier,1);
+  assert.equal(session.total,total);
+ }
+ assert.equal(serviceDateMode("Dog Walking","day"),"session");
+ assert.equal(serviceDateMode("Pet Training","night"),"session");
+ assert.equal(serviceDateMode("Pet Sitting","session"),"range");
+ assert.throws(()=>calculateLines({...rangeDraft,endDate:null},offerings,new Date("2027-12-01")));
+ assert.throws(()=>calculateLines({...rangeDraft,endDate:"2027-12-04"},offerings,new Date("2027-12-01")));
+ assert.throws(()=>calculateLines({...rangeDraft,startDate:"2027-11-30"},offerings,new Date("2027-12-01")));
+ assert.throws(()=>calculateLines({
+  serviceIds:["3"],petIds:["1"],startDate:null,endDate:null,schedules:{},
+ },offerings,new Date("2027-12-01")));
+ assert.throws(()=>calculateLines({
+  serviceIds:["3"],petIds:["1"],startDate:null,endDate:null,schedules:{"3":{date:"2027-11-30",time:"10:00",duration:60}},
+ },offerings,new Date("2027-12-01")));
+ assert.throws(()=>sanitizeDraft({
+  serviceIds:["3"],petIds:["1"],startDate:null,endDate:null,schedules:{"3":{date:["2027-12-05","2027-12-06"],time:"10:00",duration:60}},
+ }));
+ const mixed=calculateLines({
+  ...rangeDraft,serviceIds:["2","3"],schedules:{"3":{date:"2027-12-10",time:"10:00",duration:60}},
+ },offerings,new Date("2027-12-01"));
+ assert.equal(mixed.lines[0].quantity,4);
+ assert.equal(mixed.lines[1].quantity,1);
+ assert.equal(mixed.total,"38000.00");
 });
 
 test("owner/sitter booking APIs enforce ownership, persist multi-selection and serialize decisions",async t=>{
@@ -45,6 +99,7 @@ test("owner/sitter booking APIs enforce ownership, persist multi-selection and s
  const scope=new AsyncLocalStorage();
  t.after(async()=>{hooks?.deregister();await prisma?.$disconnect();if(prisma)await server.stop();await db.close();delete globalThis.bookingTest;});
  await db.exec(readFileSync(new URL("./fixtures/booking-baseline.sql",import.meta.url),"utf8"));
+ await db.exec(readFileSync(new URL("../prisma/migrations/20261021143000_add_user_account_status/migration.sql",import.meta.url),"utf8"));
  await db.exec(readFileSync(new URL("../prisma/migrations/20261118090000_multi_service_bookings/migration.sql",import.meta.url),"utf8"));
  await db.exec(readFileSync(new URL("../prisma/migrations/20261120150000_payhere_sandbox/migration.sql",import.meta.url),"utf8"));
  await db.exec("INSERT INTO users(user_id,first_name,last_name,email,password_hash,role) VALUES (10,'Owner','A','owner@test.invalid','unused','pet_owner'),(20,'Sitter','A','sitter@test.invalid','unused','pet_sitter'),(30,'Owner','B','other-owner@test.invalid','unused','pet_owner'),(40,'Sitter','B','other-sitter@test.invalid','unused','pet_sitter');"+
@@ -94,13 +149,13 @@ test("owner/sitter booking APIs enforce ownership, persist multi-selection and s
  assert.equal((await ok(owner,draftRoute.GET,"GET",undefined,{id})).data.serviceIds.length,2);
  assert.equal((await call(owner,draftRoute.PATCH,"PATCH",{data:fixtureDraft(),version:0},{id})).status,409);
  const quote=await ok(owner,quotes.POST,"POST",{draftId:id});
- assert.equal(quote.total,"31500.40");
+ assert.equal(quote.total,"37000.45");
  assert.equal((await call(owner,quotes.POST,"POST",{draftId:id,data:{...fixtureDraft(),petIds:["3"]}})).status,403);
  assert.equal((await call(owner,quotes.POST,"POST",{draftId:id,data:{...fixtureDraft(),serviceIds:["3"]}})).status,409);
  const results=await Promise.all([ok(owner,create.POST,"POST",{draftId:id,totalAmount:1,status:"confirmed",sitterId:"2"}),ok(owner,create.POST,"POST",{draftId:id})]);
  const bookingId=results[0].bookingId;assert.equal(bookingId,results[1].bookingId);
  const booking=(await ok(owner,ownerDetails.GET,"GET",undefined,{id:bookingId})).booking;
- assert.equal(booking.status,"pending");assert.equal(booking.pets.length,2);assert.equal(booking.services.length,2);assert.equal(booking.total,"31500.4");
+ assert.equal(booking.status,"pending");assert.equal(booking.pets.length,2);assert.equal(booking.services.length,2);assert.equal(booking.total,"37000.45");
  assert.equal((await prisma.pet.findUnique({where:{pet_id:2n}})).medical_notes,null);
  assert.equal(booking.sitter.address,null,"pending requests must not expose a sitter home address");assert.equal(booking.sitter.area,"Test City");
  assert.equal(booking.sitter.photo,"/sitter-photo.webp");assert.equal(booking.pets[0].photo,"/cooper.webp");assert.equal(booking.pets[0].age,4);assert.equal(booking.pets[0].weight,"25.5");
@@ -124,7 +179,7 @@ test("owner/sitter booking APIs enforce ownership, persist multi-selection and s
  assert.equal((await call(owner,create.POST,"POST",{draftId:await prepare()})).status,409);
  // Price snapshots never change after a sitter edits current prices.
  await prisma.pet_sitter_service.updateMany({where:{sitter_id:1n},data:{price:"1.00"}});
- assert.equal((await ok(owner,ownerDetails.GET,"GET",undefined,{id:bookingId})).booking.total,"31500.4");
+ assert.equal((await ok(owner,ownerDetails.GET,"GET",undefined,{id:bookingId})).booking.total,"37000.45");
  const rejectedDraft=await prepare({...fixtureDraft("2027-02-01"),endDate:"2027-02-04",schedules:{"2":{date:"2027-02-01",time:"10:00",duration:60}}});
  const rejected=(await ok(owner,create.POST,"POST",{draftId:rejectedDraft})).bookingId;
  const rejection=await ok(sitter,decision.PATCH,"PATCH",{status:"rejected",reason:"Not able to provide medication care"},{id:rejected});
@@ -138,7 +193,7 @@ test("owner/sitter booking APIs enforce ownership, persist multi-selection and s
  const competing=await Promise.all([call(sitter,decision.PATCH,"PATCH",{status:"confirmed"},{id:a}),call(sitter,decision.PATCH,"PATCH",{status:"confirmed"},{id:b})]);
  assert.deepEqual(competing.map(r=>r.status).sort(),[200,409]);
  // A back-to-back appointment is valid even during an ongoing boarding stay.
- const visitDraft=await prepare({...fixtureDraft(),serviceIds:["2"],petIds:["1"],endDate:"2027-01-04",schedules:{"2":{date:"2027-01-04",time:"11:00",duration:60}}});
+ const visitDraft=await prepare({...fixtureDraft(),serviceIds:["2"],petIds:["1"],startDate:null,endDate:null,schedules:{"2":{date:"2027-01-04",time:"11:00",duration:60}}});
  const visit=(await ok(owner,create.POST,"POST",{draftId:visitDraft})).bookingId;
  assert.equal((await ok(sitter,decision.PATCH,"PATCH",{status:"confirmed"},{id:visit})).booking.status,"confirmed");
  // Existing owner pet backend remains the source of truth when returning from Add Pet.
@@ -163,10 +218,10 @@ test("owner/sitter booking APIs enforce ownership, persist multi-selection and s
  assert.equal(first.sitter.name,"Sitter A");assert.equal(first.sitter.address,"12 Test Road, Test City");assert.equal(first.sitter.title,"Pet care specialist");
  assert.equal(first.owner.name,"Owner A");assert.deepEqual(first.pets.map(p=>p.id),["1","2"]);
  assert.equal(JSON.parse(first.notes).health,"No chicken");assert.equal(first.dropOff,"09:00");assert.equal(first.pickUp,"17:00");
- assert.equal(first.services[0].quantity,3);assert.equal(first.services[1].unit,"session");assert.equal(first.services[1].quantity,1);
+ assert.equal(first.services[0].quantity,4);assert.equal(first.services[0].unit,"day");assert.equal(first.services[1].unit,"session");assert.equal(first.services[1].quantity,1);
  assert.equal(first.services[0].price,"8500.1");assert.equal(first.services[0].startsAt.slice(11,16),"03:30");
- assert.equal(first.pricing.subtotal,"31500.40");assert.equal(first.pricing.matchesLines,true);
- assert.equal(first.paymentSummary.status,"unpaid");assert.equal(first.paymentSummary.paid,"0.00");assert.equal(first.paymentSummary.outstanding,"31500.40");assert.equal(first.paymentSummary.canCheckout,true);
+ assert.equal(first.pricing.subtotal,"37000.45");assert.equal(first.pricing.matchesLines,true);
+ assert.equal(first.paymentSummary.status,"unpaid");assert.equal(first.paymentSummary.paid,"0.00");assert.equal(first.paymentSummary.outstanding,"37000.45");assert.equal(first.paymentSummary.canCheckout,true);
  assert.deepEqual(first.history.map(h=>h.status),["pending","confirmed"]);
  const sitterRead=(await ok(sitter,decision.GET,"GET",undefined,{id:bookingId})).booking;
  assert.deepEqual(sitterRead.services,first.services);assert.deepEqual(sitterRead.pets,first.pets);
@@ -174,16 +229,16 @@ test("owner/sitter booking APIs enforce ownership, persist multi-selection and s
  // Payment status comes only from saved transactions, independent of acceptance.
  const payment=await prisma.payment.create({data:{booking_id:BigInt(bookingId),amount:"10000.10",status:"completed",payment_method:"test transfer",transaction_ref:"REAL-SAVED-REF",invoice_number:"SAVED-INVOICE"}});
  let paid=(await ok(owner,ownerDetails.GET,"GET",undefined,{id:bookingId})).booking;
- assert.equal(paid.paymentSummary.status,"partially_paid");assert.equal(paid.paymentSummary.paid,"10000.10");assert.equal(paid.paymentSummary.outstanding,"21500.30");
+ assert.equal(paid.paymentSummary.status,"partially_paid");assert.equal(paid.paymentSummary.paid,"10000.10");assert.equal(paid.paymentSummary.outstanding,"27000.35");
  assert.equal(paid.payments[0].reference,"REAL-SAVED-REF");assert.equal(paid.payments[0].method,"test transfer");assert.equal(paid.payments[0].invoiceNumber,"SAVED-INVOICE");
- const nextPayment=await prisma.payment.create({data:{booking_id:BigInt(bookingId),amount:"21500.30",status:"pending"}});
+ const nextPayment=await prisma.payment.create({data:{booking_id:BigInt(bookingId),amount:"27000.35",status:"pending"}});
  paid=(await ok(owner,ownerDetails.GET,"GET",undefined,{id:bookingId})).booking;assert.equal(paid.paymentSummary.canCheckout,false);assert.equal(paid.paymentSummary.paid,"10000.10");
  await prisma.payment.update({where:{payment_id:nextPayment.payment_id},data:{status:"completed"}});
  paid=(await ok(owner,ownerDetails.GET,"GET",undefined,{id:bookingId})).booking;
  assert.equal(paid.status,"confirmed");assert.equal(paid.paymentSummary.status,"paid");assert.equal(paid.paymentSummary.outstanding,"0.00");assert.equal(paid.paymentSummary.canCheckout,false);
  await prisma.payment.update({where:{payment_id:nextPayment.payment_id},data:{status:"refunded"}});
  paid=(await ok(owner,ownerDetails.GET,"GET",undefined,{id:bookingId})).booking;
- assert.equal(paid.paymentSummary.refunded,"21500.30");assert.equal(paid.paymentSummary.paid,"10000.10");assert.equal(paid.paymentSummary.canCheckout,false);
+ assert.equal(paid.paymentSummary.refunded,"27000.35");assert.equal(paid.paymentSummary.paid,"10000.10");assert.equal(paid.paymentSummary.canCheckout,false);
  assert.equal((await prisma.payment.findUnique({where:{payment_id:payment.payment_id}})).status,"completed");
  const cancelled=(await ok(sitter,decision.PATCH,"PATCH",{status:"cancelled",reason:"Owner requested a schedule change"},{id:bookingId})).booking;
  assert.equal(cancelled.status,"cancelled");assert.equal(cancelled.cancellationReason,"Owner requested a schedule change");assert.equal(cancelled.history.at(-1).status,"cancelled");assert.equal(cancelled.paymentSummary.canCheckout,false);
@@ -266,7 +321,7 @@ test("owner/sitter booking APIs enforce ownership, persist multi-selection and s
  await prisma.pet_sitter.update({where:{sitter_id:1n},data:{pet_preferences:JSON.stringify({species:["dog"],excludedBreeds:["Golden Retriever"]})}});
  assert.equal((await (await call(owner,quotes.POST,"POST",{draftId:restricted})).json()).fields.pets[0].reasonCode,"BREED_EXCLUDED");
  await prisma.pet_sitter.update({where:{sitter_id:1n},data:{pet_preferences:null}});
- assert.equal((await (await call(owner,quotes.POST,"POST",{draftId:restricted})).json()).fields.pets[0].reasonCode,"PREFERENCES_MISSING");
+ assert.equal((await call(owner,quotes.POST,"POST",{draftId:restricted})).status,200);
  await prisma.pet_sitter.update({where:{sitter_id:1n},data:{pet_preferences:JSON.stringify({species:["dog"]})}});
  const catalog=await service.options("1");assert.equal(catalog.services.find(s=>s.id==="3").bookable,false);assert.match(catalog.services.find(s=>s.id==="3").reason,/doesn't provide/);assert.doesNotThrow(()=>JSON.stringify(catalog));
  await prisma.pet.update({where:{pet_id:2n},data:{species:"Cat"}});

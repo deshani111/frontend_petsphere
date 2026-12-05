@@ -4,6 +4,7 @@ import { usePathname,useRouter,useSearchParams } from "next/navigation";
 import {evaluatePet,type PetPolicy,type Eligibility} from "../../../../../../lib/booking-eligibility";
 import SitterDiscovery from "../../../sitters/sitter-discovery";
 import type { ApiPet } from "../../../../../../lib/pet-api";
+import { serviceDateMode } from "../../../../../../modules/bookings/booking-rules.mjs";
 
 export type ServiceId=string;
 export type Draft={
@@ -57,6 +58,19 @@ export function BookingProvider({children}:{children:ReactNode}){
    const previous=restored.serviceIds.length+restored.petIds.length;
    restored.serviceIds=restored.serviceIds.filter(id=>options.services.some((s:Offering)=>s.id===id&&s.bookable));
    restored.petIds=restored.petIds.filter(id=>animals.some((p:ApiPet)=>String(p.pet_id)===id&&evaluatePet(p,options.petPolicy).eligible));
+   const rangeIds=restored.serviceIds.filter(id=>{
+    const service=options.services.find((item:Offering)=>item.id===id);
+    return service&&serviceDateMode(service.name,service.unit)==="range";
+   });
+   if(!rangeIds.length){restored.startDate=null;restored.endDate=null;}
+   restored.schedules=Object.fromEntries(Object.entries(restored.schedules??{}).filter(([id])=>{
+    const service=options.services.find((item:Offering)=>item.id===id);
+    return restored.serviceIds.includes(id)&&service&&serviceDateMode(service.name,service.unit)==="session";
+   }));
+   for(const id of restored.serviceIds){
+    const service=options.services.find((item:Offering)=>item.id===id);
+    if(service&&serviceDateMode(service.name,service.unit)==="session"&&!restored.schedules[id])restored.schedules[id]={date:"",time:"09:00",duration:service.duration};
+   }
    if(previous!==restored.serviceIds.length+restored.petIds.length)setNotice("Ineligible previous selections were removed. Review services and pets.");
    const added=animals.find((p:ApiPet)=>String(p.pet_id)===newPet);
    if(added&&!evaluatePet(added,options.petPolicy).eligible)setNotice("Your pet was saved but cannot be selected: "+evaluatePet(added,options.petPolicy).reasonMessage);
@@ -70,7 +84,22 @@ export function BookingProvider({children}:{children:ReactNode}){
   return()=>{gone=true;};
  },[requestedDraft,requestedSitter,newPet,path,router]);
  const setDraft=useCallback((patch:Partial<Draft>)=>{
-  const next={...current.current,...patch};next.serviceIds=next.serviceIds.filter(id=>services.some(s=>s.id===id&&s.bookable));next.petIds=next.petIds.filter(id=>pets.some(p=>String(p.pet_id)===id&&evaluatePet(p,policy).eligible));current.current=next;updateDraft(next);setPrice(null);setDirty(true);
+  const previous=current.current,next={...previous,...patch};
+  if(patch.serviceIds){
+   next.serviceIds=patch.serviceIds.filter(id=>services.some(s=>s.id===id&&s.bookable));
+   const previousRange=previous.serviceIds.some(id=>{const service=services.find(item=>item.id===id);return service&&serviceDateMode(service.name,service.unit)==="range";});
+   const nextRange=next.serviceIds.some(id=>{const service=services.find(item=>item.id===id);return service&&serviceDateMode(service.name,service.unit)==="range";});
+   if(previousRange!==nextRange){next.startDate=null;next.endDate=null;}
+   next.schedules=Object.fromEntries(Object.entries(next.schedules??{}).filter(([id])=>{
+    const service=services.find(item=>item.id===id);
+    return next.serviceIds.includes(id)&&service&&serviceDateMode(service.name,service.unit)==="session";
+   }));
+   for(const id of next.serviceIds){
+    const service=services.find(item=>item.id===id);
+    if(service&&serviceDateMode(service.name,service.unit)==="session"&&!next.schedules[id])next.schedules[id]={date:"",time:"09:00",duration:service.duration};
+   }
+  }
+  next.petIds=next.petIds.filter(id=>pets.some(p=>String(p.pet_id)===id&&evaluatePet(p,policy).eligible));current.current=next;updateDraft(next);setPrice(null);setDirty(true);
  },[services,pets,policy]);
  const flush=useCallback(()=>{
   const run=async()=>{

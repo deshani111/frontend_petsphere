@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight, Check } from "lucide-react";
 import BookingSummary,{currency} from "./components/booking-summary";
 import { BookingStepLink,useBooking, type ServiceId } from "./components/booking-context";
 
@@ -102,7 +103,7 @@ export default function NewBookingPage() {
                       : "border-[#DCC0BF] bg-white text-transparent"
                   }`}
                 >
-                  {isSelected ? "âœ“" : ""}
+                  {isSelected ? <Check size={10} aria-hidden="true" /> : ""}
                 </span>
 
                 <strong className="mt-10 block text-[14px]">
@@ -120,7 +121,7 @@ export default function NewBookingPage() {
                 >
                   {service.bookable&&service.price?currency(service.price):"Unavailable"}
                   <em hidden={!service.bookable} className="ml-1 text-[10px] font-normal not-italic text-[#6d6263]">
-                    / {service.unit} Â· {service.basis==="pet"?"per pet":"per booking"}
+                    / {service.unit} · {service.basis==="pet"?"per pet":"per booking"}
                   </em>
                 </b>
               </button>
@@ -140,7 +141,7 @@ export default function NewBookingPage() {
             className="rounded-[7px] bg-[#A13D3F] px-4 py-2 text-[9px] font-bold text-white shadow-[0_5px_10px_rgba(161,61,63,.17)]"
 
           >
-            Next <span className="ml-[5px] text-[13px]">â†’</span>
+            Next <ArrowRight size={14} className="ml-1 inline" aria-hidden="true" />
           </BookingStepLink>
         </div>
       </section>
