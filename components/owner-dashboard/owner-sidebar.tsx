@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ElementType } from "react";
 
@@ -98,6 +98,13 @@ export function OwnerSidebar({
   navigationName = "owner",
   onLogout,
 }: OwnerSidebarProps = {}) {
+  const router = useRouter();
+  async function handleLogout() {
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    if (!response.ok) return;
+    router.replace("/login");
+    router.refresh();
+  }
   const pathname = usePathname() || "";
 
   const [collapsed, setCollapsed] = useState(false);
@@ -400,7 +407,7 @@ export function OwnerSidebar({
                 {!collapsed && "Logout"}
               </button>
             ) : (
-              <form action="/api/auth/logout" method="post">
+              <form onSubmit={(event) => { event.preventDefault(); handleLogout(); }}>
                 <button
                   type="submit"
                   aria-label={collapsed ? "Log out" : undefined}

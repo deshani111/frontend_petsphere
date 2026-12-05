@@ -26,7 +26,6 @@ export default function TransactionsPage() {
   });
 
   useEffect(() => {
-    setLoading(true);
     fetch(`/api/sitter/transactions?${new URLSearchParams(filters)}`)
       .then((r) => r.json())
       .then(setData)
@@ -45,7 +44,7 @@ export default function TransactionsPage() {
           <div>
             <h1 className={styles.headTitle}>Transaction History</h1>
             <p className={styles.headSubtitle}>
-              Detailed record of completed booking payments and payout disbursements.
+              Verified booking earnings and their payout status.
             </p>
           </div>
 
@@ -145,8 +144,11 @@ export default function TransactionsPage() {
                   }
                 >
                   <option value="all">All statuses</option>
-                  <option value="completed">Completed</option>
+                  <option value="paid">Paid out</option>
                   <option value="pending">Pending</option>
+                  <option value="available">Available</option>
+                  <option value="on_hold">On hold</option>
+                  <option value="reversed">Reversed</option>
                 </select>
               </label>
             </div>
@@ -172,7 +174,7 @@ export default function TransactionsPage() {
                 </thead>
                 <tbody>
                   {transactions.map((t) => {
-                    const isCompleted = t.status === "completed";
+                    const isCompleted = t.status === "paid";
                     return (
                       <tr key={t.id}>
                         <td className={styles.dateCell}>
@@ -209,7 +211,7 @@ export default function TransactionsPage() {
                             }`}
                           >
                             <span className={styles.statusDot} />
-                            {isCompleted ? "Completed" : "Pending"}
+                            {t.status === 'paid' ? 'Paid out' : t.status.replaceAll('_', ' ')}
                           </span>
                         </td>
                       </tr>

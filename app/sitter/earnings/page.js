@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import {
   WalletCards,
   CalendarCheck,
@@ -52,6 +52,7 @@ export default function EarningsPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [replyBusy, setReplyBusy] = useState(false);
 
   // Filters
   const [activeTab, setActiveTab] = useState("all");
@@ -77,10 +78,22 @@ export default function EarningsPage() {
     (data?.transactions?.filter((t) => t.status === "completed").length || 0);
 
   const monthlyData = data?.monthly || [];
+  async function replyToDispute(id) {
+    const response = window.prompt('Your response to this complaint');
+    if (!response?.trim()) return;
+    setReplyBusy(true);
+    try {
+      const result = await fetch(`/api/sitter/disputes/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ response }) });
+      const payload = await result.json();
+      if (!result.ok) throw Error(payload.message || 'Could not send response.');
+      setData(current => ({ ...current, disputes: current.disputes.map(row => row.dispute_id === id ? { ...row, sitter_response: response, status: 'UNDER_REVIEW' } : row) }));
+    } catch (cause) { setError(cause.message); }
+    finally { setReplyBusy(false); }
+  }
   const maxMonthly = Math.max(...monthlyData.map((x) => x.amount), 1);
 
   // Filtered transactions
-  const filteredTransactions = useMemo(() => {
+  const filteredTransactions = (() => {
     if (!data?.transactions) return [];
 
     let list = [...data.transactions];
@@ -104,7 +117,7 @@ export default function EarningsPage() {
     }
 
     return list;
-  }, [data?.transactions, activeTab, searchQuery]);
+  })();
 
   // Real CSV Export
   const handleExportCSV = () => {
@@ -186,7 +199,7 @@ export default function EarningsPage() {
         <section className={styles.statsGrid} aria-label="Earnings metrics">
           <article className={styles.statCard}>
             <div className={styles.statCardHead}>
-              <span className={styles.statLabel}>Total Revenue</span>
+              <span className={styles.statLabel}>Sitter earnings</span>
               <span className={styles.statIcon}><WalletCards size={17} /></span>
             </div>
             <p className={styles.statValue}>{money(totalRevenue)}</p>
@@ -204,11 +217,11 @@ export default function EarningsPage() {
 
           <article className={styles.statCard}>
             <div className={styles.statCardHead}>
-              <span className={styles.statLabel}>Pending Payout</span>
+              <span className={styles.statLabel}>Awaiting payout</span>
               <span className={styles.statIcon}><Clock size={17} /></span>
             </div>
             <p className={styles.statValue}>{money(pendingPayout)}</p>
-            <p className={styles.statDetail}>To be disbursed next cycle</p>
+            <p className={styles.statDetail}>Pending plus available earnings</p>
           </article>
 
           <article className={styles.statCard}>
@@ -221,6 +234,18 @@ export default function EarningsPage() {
           </article>
         </section>
 
+        <section className={styles.tablePanel} aria-label="Earnings balances" style={{ padding: 20, marginBottom: 18 }}>
+          <h2>Balance by status</h2>
+          <p>Pending {money(summary.pending)} · Available {money(summary.available)} · On hold {money(summary.onHold)} · Paid out {money(summary.paidOut)}</p>
+        </section>
+        <section className={styles.tablePanel} aria-label="Payout history" style={{ padding: 20, marginBottom: 18 }}>
+          <h2>Bank payout history</h2>
+          {data?.payouts?.length ? data.payouts.map(row => <p key={row.payout_id}>Booking earning #{row.earning_id} · {money(row.amount)} · {row.status} · {row.bank_reference || 'Reference pending'}</p>) : <p>No bank transfers recorded yet.</p>}
+        </section>
+        <section className={styles.tablePanel} aria-label="Disputes" style={{ padding: 20, marginBottom: 18 }}>
+          <h2>Service complaints</h2>
+          {data?.disputes?.length ? data.disputes.map(row => <div key={row.dispute_id}><p>Booking #{row.booking_id} · {row.reason} · {row.status}</p><p>{row.description}</p>{row.sitter_response ? <p>Your response: {row.sitter_response}</p> : ['OPEN', 'UNDER_REVIEW'].includes(row.status) && <button disabled={replyBusy} onClick={() => replyToDispute(row.dispute_id)}>Respond</button>}</div>) : <p>No service complaints.</p>}
+        </section>
         {/* 2-Column Section: Monthly Overview & Payout Details */}
         <section className={styles.midGrid}>
           {/* Monthly Bar Chart */}
@@ -228,7 +253,7 @@ export default function EarningsPage() {
             <div className={styles.panelHead}>
               <div>
                 <h2 className={styles.panelTitle}>Monthly Earnings</h2>
-                <p className={styles.panelSubtitle}>Gross revenue over the last 6 months</p>
+                <p className={styles.panelSubtitle}>Recorded sitter earnings over the last 6 months</p>
               </div>
             </div>
 
@@ -276,7 +301,7 @@ export default function EarningsPage() {
               <div className={styles.panelHead}>
                 <div>
                   <h2 className={styles.panelTitle}>Payout Information</h2>
-                  <p className={styles.panelSubtitle}>Scheduled transfers and account status</p>
+                  <p className={styles.panelSubtitle}>Manual bank transfers recorded by PetSphere</p>
                 </div>
               </div>
 
@@ -288,23 +313,23 @@ export default function EarningsPage() {
               <div className={styles.payoutMetaList}>
                 <div className={styles.payoutMetaItem}>
                   <span className={styles.payoutMetaLabel}>Payout Schedule</span>
-                  <span className={styles.payoutMetaVal}>1st of every month</span>
+                  <span className={styles.payoutMetaVal}>After completion and dispute review</span>
                 </div>
                 <div className={styles.payoutMetaItem}>
                   <span className={styles.payoutMetaLabel}>Minimum Threshold</span>
-                  <span className={styles.payoutMetaVal}>Rs. 1,000.00</span>
+                  <span className={styles.payoutMetaVal}>No minimum configured</span>
                 </div>
                 <div className={styles.payoutMetaItem}>
                   <span className={styles.payoutMetaLabel}>Platform Fee</span>
-                  <span className={styles.payoutMetaVal}>0% (Free for Sitters)</span>
+                  <span className={styles.payoutMetaVal}>Recorded per payment</span>
                 </div>
               </div>
 
               <div className={styles.payoutAccountCard}>
                 <Building2 size={18} className={styles.payoutAccountIcon} />
                 <div className={styles.payoutAccountInfo}>
-                  <p className={styles.payoutAccountTitle}>Direct Deposit Bank Account</p>
-                  <p className={styles.payoutAccountDesc}>Verified payout details on file</p>
+                  <p className={styles.payoutAccountTitle}>Manual payout history</p>
+                  <p className={styles.payoutAccountDesc}>{data?.payouts?.length ? `${data.payouts.length} payout record(s); ${money(summary.paidOut)} transferred` : 'No bank transfers recorded yet'}</p>
                 </div>
                 <Link href="/sitter/Profile/edit" className={styles.accountSettingsLink}>
                   Edit

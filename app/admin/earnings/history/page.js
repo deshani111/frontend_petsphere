@@ -145,7 +145,7 @@ async function createTransactionPdf(transaction) {
   drawSection("Payment breakdown");
   drawField("Total transaction amount", transaction.amountLabel, { emphasize: true });
   drawField("Platform fee", transaction.platformFeeLabel);
-  drawField("Net amount / sitter payout", transaction.netAmountLabel, { emphasize: true });
+  drawField("Net sitter earnings", transaction.netAmountLabel, { emphasize: true });
 
   const pageHeight = pdf.internal.pageSize.getHeight();
   pdf.setDrawColor(238, 226, 224);
@@ -623,7 +623,7 @@ export default function AdminEarningsPage() {
                 <h3 id="receipt-payment-title">Payment breakdown</h3>
                 <div><span>Total transaction amount</span><strong>{selectedTransaction.amountLabel}</strong></div>
                 <div><span>Platform fee</span><strong>{selectedTransaction.platformFeeLabel}</strong></div>
-                <div className={styles.payoutRow}><span>Net amount / sitter payout</span><strong>{selectedTransaction.netAmountLabel}</strong></div>
+                <div className={styles.payoutRow}><span>Net sitter earnings</span><strong>{selectedTransaction.netAmountLabel}</strong></div>
               </section>
 
               <footer className={styles.receiptFooter}>

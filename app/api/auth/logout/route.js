@@ -3,7 +3,7 @@ import { prisma } from "../../../../lib/prisma";
 import { getCurrentSession } from "../../../../lib/session";
 import { SESSION_COOKIE_NAME } from "../../../../modules/auth/auth.service";
 
-export async function POST(request) {
+export async function POST() {
   const session = await getCurrentSession();
   if (session) {
     try {
@@ -20,7 +20,7 @@ export async function POST(request) {
     }
   }
 
-  const response = NextResponse.redirect(new URL("/", request.url), 303);
+  const response = NextResponse.json({ message: "Logged out." });
 
   response.cookies.set({
     name: SESSION_COOKIE_NAME,

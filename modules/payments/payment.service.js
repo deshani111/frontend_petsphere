@@ -10,42 +10,45 @@ export async function getSitterPaymentTransactions(sitterId, { page = 1, range =
   const take = 10;
   const since = range === "all" ? null : new Date(Date.now() - Number(range) * 86400000);
   const where = {
-    booking: { sitter_id: sitterId },
-    ...(status !== "all" ? { status } : {}),
-    ...(since ? { payment_date: { gte: since } } : {}),
+    sitter_id: sitterId,
+    ...(status !== "all" ? { status: status.toUpperCase() } : {}),
+    ...(since ? { created_at: { gte: since } } : {}),
   };
   const [payments, total, groups] = await Promise.all([
-    prisma.payment.findMany({
+    prisma.sitter_earning.findMany({
       where,
       select: {
-        payment_id: true,
-        payment_date: true,
-        amount: true,
+        earning_id: true,
+        created_at: true,
+        gross_amount: true,
+        commission_amount: true,
+        sitter_amount: true,
+        earning_adjustment: true,
         status: true,
-        transaction_ref: true,
-        invoice_number: true,
+        payout: { select: { bank_reference: true, status: true } },
+        payment: { select: { gateway_payment_id: true } },
         booking: { select: { pet: { select: { pet_name: true } }, service_type: { select: { name: true } } } },
       },
-      orderBy: { payment_date: "desc" },
+      orderBy: { created_at: "desc" },
       skip: (page - 1) * take,
       take,
     }),
-    prisma.payment.count({ where }),
-    prisma.payment.groupBy({ by: ["status"], where, _sum: { amount: true } }),
+    prisma.sitter_earning.count({ where }),
+    prisma.sitter_earning.groupBy({ by: ["status"], where, _sum: { sitter_amount: true, earning_adjustment: true } }),
   ]);
   const transactions = payments.map((payment) => ({
-    id: payment.payment_id,
-    date: payment.payment_date,
+    id: payment.earning_id,
+    date: payment.created_at,
     description: `${payment.booking?.service_type?.name || "Pet care"} · ${payment.booking?.pet?.pet_name || "Booking"}`,
-    amount: Number(payment.amount),
-    fee: 0,
-    netAmount: Number(payment.amount),
-    status: payment.status,
-    reference: payment.transaction_ref || payment.invoice_number || null,
+    amount: Number(payment.gross_amount),
+    fee: Number(payment.commission_amount),
+    netAmount: Number(payment.sitter_amount) - Number(payment.earning_adjustment),
+    status: payment.status.toLowerCase(),
+    reference: payment.payout?.bank_reference || payment.payment.gateway_payment_id || null,
   }));
-  const totalFor = (statuses) => groups.filter((group) => statuses.includes(group.status)).reduce((sum, group) => sum + Number(group._sum.amount || 0), 0);
-  const successful = totalFor(["paid", "completed"]);
-  const pending = totalFor(["pending", "processing"]);
+  const totalFor = (statuses) => groups.filter((group) => statuses.includes(group.status)).reduce((sum, group) => sum + Number(group._sum.sitter_amount || 0) - Number(group._sum.earning_adjustment || 0), 0);
+  const successful = totalFor(["PAID"]);
+  const pending = totalFor(["PENDING", "AVAILABLE", "ON_HOLD"]);
   return serialize({
     summary: { totalEarnings: successful + pending, pendingPayouts: pending, successfulPayouts: successful },
     transactions,

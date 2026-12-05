@@ -18,8 +18,24 @@ export async function listAdminUsers({ page = 1, pageSize = 8, search = "", role
   if (status === "active") { where.account_status = "active"; where.is_verified = true; }
   if (status === "pending") { where.account_status = "active"; where.is_verified = false; }
   const value = String(search).trim(); if (value) where.OR = [{ first_name: { contains: value, mode: "insensitive" } }, { last_name: { contains: value, mode: "insensitive" } }, { full_name: { contains: value, mode: "insensitive" } }, { email: { contains: value, mode: "insensitive" } }];
-  const [total, rows] = await Promise.all([prisma.users.count({ where }), prisma.users.findMany({ where, select, orderBy: SORTS[sort] || SORTS.joined, skip: (page - 1) * pageSize, take: pageSize })]);
-  return { users: rows.map(mapUser), total, page, pageSize, pageCount: Math.max(1, Math.ceil(total / pageSize)) };
+  const [total, rows, groups] = await Promise.all([
+    prisma.users.count({ where }),
+    prisma.users.findMany({ where, select, orderBy: SORTS[sort] || SORTS.joined, skip: (page - 1) * pageSize, take: pageSize }),
+    prisma.users.groupBy({
+      by: ["account_status", "is_verified"],
+      where: { role: { in: [...ROLES] } },
+      _count: { _all: true },
+    }),
+  ]);
+  const summary = groups.reduce((counts, group) => {
+    const count = group._count._all;
+    counts.total += count;
+    if (group.account_status === "suspended") counts.suspended += count;
+    else if (group.is_verified) counts.active += count;
+    else counts.pending += count;
+    return counts;
+  }, { total: 0, active: 0, pending: 0, suspended: 0 });
+  return { users: rows.map(mapUser), total, page, pageSize, pageCount: Math.max(1, Math.ceil(total / pageSize)), summary };
 }
 export async function getAdminUser(id) { const user = await prisma.users.findFirst({ where: { user_id: id, role: { in: [...ROLES] } }, select }); return user ? mapUser(user) : null; }
 export async function updateAdminUser(id, input) {

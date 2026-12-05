@@ -1,4 +1,19 @@
-import { NextResponse } from "next/server";
-import { prisma } from "../../../../lib/prisma";
-import { getCurrentSitter, serialize } from "../../../../modules/sitter/sitter.service";
-export async function GET() { const sitter = await getCurrentSitter(); if (!sitter) return NextResponse.json({ message: "Sitter access is required." }, { status: 401 }); const bookings = await prisma.booking.findMany({ where: { sitter_id: sitter.sitter_id, status: { in: ["completed", "in_progress"] } }, include: { pet: true, pet_owner: { include: { users: { select: { first_name: true, last_name: true } } } }, service_type: true, payment: true }, orderBy: { end_date: "desc" } }); const now = new Date(); const monthStart = new Date(now.getFullYear(), now.getMonth(), 1); const transactions = bookings.map((b) => { const paid = b.payment.filter((p) => p.status === "completed" || p.status === "paid").reduce((sum,p) => sum + Number(p.amount), 0); const total = paid || Number(b.total_amount || 0); return { id:b.booking_id, date:b.end_date || b.start_date, pet:b.pet.pet_name, owner:`${b.pet_owner.users.first_name} ${b.pet_owner.users.last_name}`.trim(), service:b.service_type?.name || "Pet care", total, status:b.status, paymentStatus:b.payment[0]?.status || "pending" }; }); const completed = transactions.filter((t) => t.status === "completed"); const totalEarnings = completed.reduce((sum,t)=>sum+t.total,0); const monthEarnings = completed.filter((t)=>t.date && new Date(t.date)>=monthStart).reduce((sum,t)=>sum+t.total,0); const pendingPayout = transactions.filter((t)=>t.paymentStatus === "pending").reduce((sum,t)=>sum+t.total,0); return NextResponse.json(serialize({ summary:{totalEarnings,monthEarnings,pendingPayout,completedCount:completed.length}, transactions, monthly: Array.from({length:6},(_,i)=>{const d=new Date(now.getFullYear(),now.getMonth()-5+i,1);return {label:d.toLocaleString("en",{month:"short"}),amount:completed.filter(t=>t.date&&new Date(t.date).getMonth()===d.getMonth()&&new Date(t.date).getFullYear()===d.getFullYear()).reduce((s,t)=>s+t.total,0)}}) })); }
+import { endpoint, json } from '../../../../modules/bookings/booking-http';
+import { BookingError } from '../../../../modules/bookings/booking-rules.mjs';
+import { getCurrentSitter } from '../../../../modules/sitter/sitter.service';
+import { sitterFinance } from '../../../../modules/finance/finance.service';
+
+export const GET = endpoint(async () => {
+  const sitter = await getCurrentSitter();
+  if (!sitter) throw new BookingError('Sitter access is required.', 403);
+  const finance = await sitterFinance(sitter.sitter_id);
+  const transactions = finance.earnings.map(row => ({ id: row.booking_id, earningId: row.earning_id, date: row.created_at,
+    pet: row.booking.pet.pet_name, owner: '', service: 'Pet care', total: Number(row.sitter_amount) - Number(row.earning_adjustment),
+    gross: Number(row.gross_amount), commission: Number(row.commission_amount), status: row.booking.status, earningStatus: row.status,
+    paymentStatus: 'completed', paymentReference: row.payment.gateway_payment_id }));
+  const now = new Date();
+  return json({ summary: { ...finance.summary, monthEarnings: transactions.filter(row => new Date(row.date).getUTCMonth() === now.getUTCMonth() && new Date(row.date).getUTCFullYear() === now.getUTCFullYear()).reduce((n, row) => n + row.total, 0),
+    pendingPayout: finance.summary.pending + finance.summary.available, completedCount: transactions.filter(row => row.status === 'completed').length },
+    transactions, payouts: finance.payouts, disputes: finance.disputes,
+    monthly: Array.from({ length: 6 }, (_, i) => { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1)); return { label: d.toLocaleString('en', { month: 'short', timeZone: 'UTC' }), amount: transactions.filter(row => new Date(row.date).getUTCMonth() === d.getUTCMonth() && new Date(row.date).getUTCFullYear() === d.getUTCFullYear()).reduce((n, row) => n + row.total, 0) }; }) });
+});

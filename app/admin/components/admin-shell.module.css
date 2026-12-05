@@ -1,18 +1,12 @@
 
 .shell {
   min-height: 100svh;
-  display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  display: flex;
   background: var(--ps-dashboard-page, #fff8f7);
   color: var(--ps-color-text, #403537);
   font-family: var(--admin-font-family, var(--ps-font-sans, sans-serif));
   font-size: 14px;
   line-height: 1.5;
-  transition: grid-template-columns 180ms ease;
-}
-
-.shellCollapsed {
-  grid-template-columns: 76px minmax(0, 1fr);
 }
 
 .mobileSidebarBar {
@@ -341,6 +335,7 @@
 
 .mainContent {
   min-width: 0;
+  flex: 1;
 }
 
 .topBar {
@@ -437,8 +432,7 @@
 }
 
 @media (max-width: 1023px) {
-  .shell,
-  .shellCollapsed {
+  .shell {
     display: block;
   }
 

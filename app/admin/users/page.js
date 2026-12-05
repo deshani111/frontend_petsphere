@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Mail, MapPin, Pencil, Phone, Search, ShieldCheck, SlidersHorizontal, Trash2, UserPlus, UsersRound, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleX, Clock3, Mail, MapPin, Pencil, Phone, Search, ShieldCheck, SlidersHorizontal, Trash2, UserPlus, UsersRound, X } from "lucide-react";
 import styles from "./page.module.css";
 
 const pageSize = 8;
@@ -16,6 +16,7 @@ const titleCase = (value) => value.charAt(0).toUpperCase() + value.slice(1);
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState([]); const [total, setTotal] = useState(0); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
+  const [summary, setSummary] = useState(null); const [page, setPage] = useState(1); const [pageCount, setPageCount] = useState(1);
   const [draft, setDraft] = useState(""); const [search, setSearch] = useState(""); const [showFilters, setShowFilters] = useState(false);
   const [role, setRole] = useState("all"); const [status, setStatus] = useState("all"); const [sort, setSort] = useState("joined"); const [modal, setModal] = useState(null); const [saving, setSaving] = useState(false); const [actionError, setActionError] = useState("");
   const [refreshUsers, setRefreshUsers] = useState(0);
@@ -23,7 +24,26 @@ export default function AdminUsersPage() {
   const modalRef = useRef(null);
   const modalWasOpen = useRef(false);
   const isModalOpen = modal !== null;
-  useEffect(() => { let cancelled = false; const query = new URLSearchParams({ page: "1", pageSize: String(pageSize), search, role, status, sort }); fetch(`/api/admin/users?${query}`).then(async (response) => { const payload = await response.json(); if (!response.ok) throw new Error(payload.message); if (!cancelled) { setUsers(payload.users); setTotal(payload.total); setError(""); } }).catch((cause) => !cancelled && setError(cause.message || "Users could not be loaded.")).finally(() => !cancelled && setLoading(false)); return () => { cancelled = true; }; }, [search, role, status, sort, refreshUsers]);
+  useEffect(() => {
+    let cancelled = false;
+    const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize), search, role, status, sort });
+    fetch(`/api/admin/users?${query}`)
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message);
+        if (!cancelled) {
+          setUsers(Array.isArray(payload.users) ? payload.users : []);
+          setTotal(payload.total || 0);
+          setSummary(payload.summary || null);
+          setPageCount(payload.pageCount || 1);
+          setError("");
+          if (page > (payload.pageCount || 1)) setPage(payload.pageCount || 1);
+        }
+      })
+      .catch((cause) => !cancelled && setError(cause.message || "Users could not be loaded."))
+      .finally(() => !cancelled && setLoading(false));
+    return () => { cancelled = true; };
+  }, [page, search, role, status, sort, refreshUsers]);
   useEffect(() => {
     const addUserButton = addUserButtonRef.current;
     if (!isModalOpen) {
@@ -71,12 +91,30 @@ export default function AdminUsersPage() {
       document.body.style.overflow = previousOverflow;
     };
   }, [isModalOpen, saving]);
-  const clearFilters = () => { setDraft(""); setSearch(""); setRole("all"); setStatus("all"); setSort("joined"); };
-  const performSearch = (event) => { event?.preventDefault(); setSearch(draft); };
+  const clearFilters = () => {
+    const hasFilters = draft || search || role !== "all" || status !== "all" || sort !== "joined" || page !== 1;
+    if (!hasFilters) return;
+    setLoading(true);
+    setError("");
+    setDraft("");
+    setSearch("");
+    setRole("all");
+    setStatus("all");
+    setSort("joined");
+    setPage(1);
+  };
+  const performSearch = (event) => {
+    event?.preventDefault();
+    if (search === draft && page === 1) return;
+    setLoading(true);
+    setError("");
+    setPage(1);
+    setSearch(draft);
+  };
   const openEdit = (user) => { setActionError(""); setModal({ type: "edit", user, name: user.name, phoneNumber: user.phoneNumber || "" }); };
   const request = async (url, options) => { const response = await fetch(url, options); const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.message || "The user could not be updated."); return payload; };
   const saveEdit = async () => { setSaving(true); setActionError(""); try { const { user } = await request(`/api/admin/users/${modal.user.userId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: modal.name, phoneNumber: modal.phoneNumber }) }); setUsers((items) => items.map((item) => item.userId === user.userId ? user : item)); setModal(null); } catch (cause) { setActionError(cause.message); } finally { setSaving(false); } };
-  const confirmDelete = async () => { setSaving(true); setActionError(""); try { await request(`/api/admin/users/${modal.user.userId}`, { method: "DELETE" }); setUsers((items) => items.filter((item) => item.userId !== modal.user.userId)); setTotal((value) => Math.max(0, value - 1)); setModal(null); } catch (cause) { setActionError(cause.message); } finally { setSaving(false); } };
+  const confirmDelete = async () => { setSaving(true); setActionError(""); try { await request(`/api/admin/users/${modal.user.userId}`, { method: "DELETE" }); setModal(null); setLoading(true); setError(""); if (users.length === 1 && page > 1) setPage((value) => value - 1); else setRefreshUsers((value) => value + 1); } catch (cause) { setActionError(cause.message); } finally { setSaving(false); } };
   const openAdd = () => { setActionError(""); setModal({ type: "add", name: "", email: "", phoneNumber: "", address: "", role: "pet_owner", password: "" }); };
   const createUser = async (event) => {
     event.preventDefault();
@@ -96,6 +134,7 @@ export default function AdminUsersPage() {
         }),
       });
       setLoading(true);
+      setPage(1);
       setRefreshUsers((value) => value + 1);
       setModal(null);
     } catch (cause) {
@@ -104,36 +143,70 @@ export default function AdminUsersPage() {
       setSaving(false);
     }
   };
-  if (loading) return <section className={styles.usersPage}><div className={styles.emptyState}>Loading users…</div></section>;
-  if (error) return <section className={styles.usersPage}><div className={styles.emptyState} role="alert">{error}</div></section>;
   return (
     <section className={styles.usersPage}>
       <header className={styles.pageHeading}>
-        <div><span>ADMINISTRATION</span><h1>Users</h1><p>Manage PetSphere member accounts.</p></div>
-        <strong>{total} users</strong>
+        <div><h1>Users</h1><p>Manage PetSphere member accounts.</p></div>
+        <strong>{loading && !summary ? "Loading users" : `${total} ${total === 1 ? "user" : "users"}`}</strong>
       </header>
+
+      <section className={styles.overview} aria-label="User account overview">
+        <article className={styles.statCard}>
+          <span className={styles.statIcon}><UsersRound size={19} aria-hidden="true" /></span>
+          <div><span>Total members</span><strong>{summary ? summary.total.toLocaleString() : "—"}</strong></div>
+        </article>
+        <article className={styles.statCard}>
+          <span className={`${styles.statIcon} ${styles.activeTone}`}><ShieldCheck size={18} aria-hidden="true" /></span>
+          <div><span>Active</span><strong>{summary ? summary.active.toLocaleString() : "—"}</strong></div>
+        </article>
+        <article className={styles.statCard}>
+          <span className={`${styles.statIcon} ${styles.pendingTone}`}><Clock3 size={18} aria-hidden="true" /></span>
+          <div><span>Pending</span><strong>{summary ? summary.pending.toLocaleString() : "—"}</strong></div>
+        </article>
+        <article className={styles.statCard}>
+          <span className={`${styles.statIcon} ${styles.suspendedTone}`}><CircleX size={18} aria-hidden="true" /></span>
+          <div><span>Suspended</span><strong>{summary ? summary.suspended.toLocaleString() : "—"}</strong></div>
+        </article>
+      </section>
+
       <form className={styles.toolbar} onSubmit={performSearch}>
-        <label className={styles.searchField}>
-          <Search size={17} aria-hidden="true" />
-          <input aria-label="Search users by name, email, or ID" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Search by name, email, or ID..." />
-        </label>
-        <button className={styles.primaryButton} type="submit"><Search size={15} aria-hidden="true" />Search</button>
-        <button className={styles.filterButton} type="button" aria-expanded={showFilters} onClick={() => setShowFilters((open) => !open)}><SlidersHorizontal size={15} aria-hidden="true" />Filter &amp; Sort</button>
-        <Link className={styles.pendingButton} href="/admin/users/pending-verifications"><UsersRound size={15} aria-hidden="true" />Pending Users</Link>
-        <button ref={addUserButtonRef} className={styles.addButton} type="button" onClick={openAdd}><UserPlus size={16} aria-hidden="true" />Add User</button>
+        <div className={styles.searchGroup}>
+          <label className={styles.searchField}>
+            <Search size={17} aria-hidden="true" />
+            <input aria-label="Search users by name, email, or ID" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Search by name, email, or ID..." />
+          </label>
+          <button className={styles.primaryButton} type="submit"><Search size={15} aria-hidden="true" />Search</button>
+        </div>
+        <div className={styles.toolbarActions}>
+          <button className={styles.filterButton} type="button" aria-expanded={showFilters} onClick={() => setShowFilters((open) => !open)}><SlidersHorizontal size={15} aria-hidden="true" />{showFilters ? "Hide filters" : "Filter & Sort"}</button>
+          <Link className={styles.pendingButton} href="/admin/users/pending-verifications"><UsersRound size={15} aria-hidden="true" />Pending Users</Link>
+          <button ref={addUserButtonRef} className={styles.addButton} type="button" onClick={openAdd}><UserPlus size={16} aria-hidden="true" />Add User</button>
+        </div>
       </form>
 
       {showFilters && (
         <div className={styles.filters}>
-          <label>Role<select value={role} onChange={(event) => setRole(event.target.value)}><option value="all">All</option><option value="pet_owner">Pet Owner</option><option value="sitter">Sitter</option></select></label>
-          <label>Status<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">All</option><option value="active">Active</option><option value="pending">Pending</option><option value="suspended">Suspended</option></select></label>
-          <label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="joined">Joined date</option><option value="name">Name</option></select></label>
+          <label>Role<select value={role} onChange={(event) => { setLoading(true); setError(""); setPage(1); setRole(event.target.value); }}><option value="all">All</option><option value="pet_owner">Pet Owner</option><option value="sitter">Sitter</option></select></label>
+          <label>Status<select value={status} onChange={(event) => { setLoading(true); setError(""); setPage(1); setStatus(event.target.value); }}><option value="all">All</option><option value="active">Active</option><option value="pending">Pending</option><option value="suspended">Suspended</option></select></label>
+          <label>Sort<select value={sort} onChange={(event) => { setLoading(true); setError(""); setPage(1); setSort(event.target.value); }}><option value="joined">Joined date</option><option value="name">Name</option></select></label>
           <button type="button" onClick={clearFilters}>Clear filters</button>
         </div>
       )}
 
       <article className={styles.tableCard}>
+        <div className={styles.tableHeading}>
+          <div>
+            <h2>All users</h2>
+            <span>{loading ? "Loading account directory" : `${total.toLocaleString()} matching accounts`}</span>
+          </div>
+          <span className={styles.tableHint}>Member directory</span>
+        </div>
         <div className={styles.tableWrap}>
+          {loading ? (
+            <div className={styles.statePanel} role="status"><span className={styles.spinner} aria-hidden="true" /><strong>Loading users</strong><span>Refreshing the member directory.</span></div>
+          ) : error ? (
+            <div className={styles.statePanel} role="alert"><strong>Users could not be loaded</strong><span>{error}</span><button type="button" onClick={() => { setLoading(true); setError(""); setRefreshUsers((value) => value + 1); }}>Try again</button></div>
+          ) : users.length ? (
           <table>
             <thead><tr><th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Joined date</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
             <tbody>
@@ -152,11 +225,17 @@ export default function AdminUsersPage() {
               ))}
             </tbody>
           </table>
-          {!users.length && <div className={styles.emptyState}><strong>No users found</strong><span>Try changing your search or filters.</span><button type="button" onClick={clearFilters}>Clear filters</button></div>}
+          ) : (
+            <div className={styles.emptyState}><strong>No users found</strong><span>Try changing your search or filters.</span><button type="button" onClick={clearFilters}>Clear filters</button></div>
+          )}
         </div>
         <footer className={styles.pagination}>
-          <span>Showing {users.length ? "1" : "0"}–{Math.min(users.length, pageSize)} of {total} users</span>
-          <div><button type="button" disabled aria-label="Previous page"><ChevronLeft size={16} aria-hidden="true" /></button><button type="button" className={styles.current} aria-current="page">1</button><button type="button" disabled>2</button><button type="button" disabled>3</button><em>…</em><button type="button" disabled aria-label="Next page"><ChevronRight size={16} aria-hidden="true" /></button></div>
+          <span>Showing {total ? (page - 1) * pageSize + 1 : 0}–{Math.min((page - 1) * pageSize + users.length, total)} of {total} users</span>
+          <div className={styles.pageControls}>
+            <button type="button" disabled={page <= 1 || loading} aria-label="Previous page" onClick={() => { setLoading(true); setError(""); setPage((value) => value - 1); }}><ChevronLeft size={16} aria-hidden="true" /></button>
+            <span>Page {page} of {pageCount}</span>
+            <button type="button" disabled={page >= pageCount || loading} aria-label="Next page" onClick={() => { setLoading(true); setError(""); setPage((value) => value + 1); }}><ChevronRight size={16} aria-hidden="true" /></button>
+          </div>
         </footer>
       </article>
 

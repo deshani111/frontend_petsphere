@@ -130,19 +130,29 @@ export default function AdminBlogsPage() {
     <section className={styles.page}>
       <header className={styles.header}>
         <div>
+          <span className={styles.eyebrow}>CONTENT MANAGEMENT</span>
           <h1>Blog Management</h1>
           <p>Create, edit, and moderate community educational content</p>
-        </div>
-        <div className={styles.controls}>
-          <label className={styles.search} aria-label="Search articles">
-            <span aria-hidden="true"><Icon name="search" /></span>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search articles..." />
-          </label>
-          <Link href="/admin/blogs/new" className={styles.newArticle}><Icon name="plus" />New Article</Link>
         </div>
       </header>
 
       <article className={styles.tableCard}>
+        <div className={styles.tableHeading}>
+          <div>
+            <h2>All articles</h2>
+            <span>
+              {filteredArticles.length}{" "}
+              {filteredArticles.length === 1 ? "record" : "records"}
+            </span>
+          </div>
+          <div className={styles.controls}>
+            <label className={styles.search} aria-label="Search articles">
+              <span aria-hidden="true"><Icon name="search" /></span>
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search articles..." />
+            </label>
+            <Link href="/admin/blogs/new" className={styles.newArticle}><Icon name="plus" />New Article</Link>
+          </div>
+        </div>
         <div className={styles.tableWrap}>
           {loading && <div className={styles.emptyState}><strong>Loading blog posts...</strong></div>}
           {error && !loading && <div className={styles.emptyState}><strong>{error}</strong><span>Try again after checking the admin blog API.</span><button type="button" onClick={() => { setLoading(true); setError(""); void loadBlogs(); }}>Retry</button></div>}
@@ -161,7 +171,7 @@ export default function AdminBlogsPage() {
             <tbody>
               {filteredArticles.map((article) => (
                 <tr key={article.id}>
-                  <td>
+                  <td data-label="Article">
                     <Link href={`/admin/blogs/${article.id}`} className={styles.articleLink}>
                       <div className={styles.articleCell}>
                       <span className={styles.thumbnail}><img src={article.image} alt="" /></span>
@@ -172,16 +182,16 @@ export default function AdminBlogsPage() {
                       </div>
                     </Link>
                   </td>
-                  <td><span className={`${styles.category} ${styles[String(article.category || "").toLowerCase().replace(/[^a-z]+/g, "")]}`}>{article.category || "General"}</span></td>
-                  <td>
+                  <td data-label="Category"><span className={`${styles.category} ${styles[String(article.category || "").toLowerCase().replace(/[^a-z]+/g, "")]}`}>{article.category || "General"}</span></td>
+                  <td data-label="Author">
                     <div className={styles.author}>
                       <span className={styles.avatar}>{initials(article.author || "Unknown")}</span>
                       <strong>{article.author || "Unknown Author"}</strong>
                     </div>
                   </td>
-                  <td><span className={`${styles.status} ${styles[String(article.status || "").toLowerCase()]}`}><i aria-hidden="true" />{article.status || "published"}</span></td>
-                  <td>{article.date || "—"}</td>
-                  <td>
+                  <td data-label="Status"><span className={`${styles.status} ${styles[String(article.status || "").toLowerCase()]}`}><i aria-hidden="true" />{article.status || "published"}</span></td>
+                  <td data-label="Date">{article.date || "—"}</td>
+                  <td data-label="Actions">
                     <div className={styles.actions}>
                       {article.status === "pending" && <><button className={styles.approve} type="button" onClick={() => moderate(article, "approved")}>Approve</button><button className={styles.reject} type="button" onClick={() => moderate(article, "rejected")}>Reject</button></>}
                       <Link href={`/admin/blogs/new?blogId=${article.id}`} aria-label={`Edit ${article.title}`} title="Edit article"><Icon name="edit" /></Link>

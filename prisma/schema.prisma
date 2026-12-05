@@ -86,6 +86,9 @@ model blog_post {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model booking {
+  completed_at DateTime? @db.Timestamp(6)
+  earnings sitter_earning[]
+  disputes booking_dispute[]
   request_key String? @db.Uuid
   decided_at DateTime? @db.Timestamp(6)
   rejection_reason String? @db.VarChar(1000)
@@ -190,6 +193,9 @@ model orders {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model payment {
+  earnings sitter_earning?
+  disputes booking_dispute[]
+  refunds payment_refund[]
   gateway_order_id String? @unique @db.VarChar(100)
   gateway_payment_id String? @unique @db.VarChar(100)
   currency String @default("LKR") @db.VarChar(3)
@@ -208,6 +214,108 @@ model payment {
   booking         booking? @relation(fields: [booking_id], references: [booking_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([booking_id], map: "idx_payment_booking_id")
+}
+
+model sitter_earning {
+  earning_id BigInt @id @default(autoincrement())
+  payment_id BigInt @unique
+  booking_id BigInt
+  sitter_id BigInt
+  gross_amount Decimal @db.Decimal(10, 2)
+  commission_bps Int
+  commission_amount Decimal @db.Decimal(10, 2)
+  gateway_fee Decimal? @db.Decimal(10, 2)
+  other_charges Decimal? @db.Decimal(10, 2)
+  sitter_amount Decimal @db.Decimal(10, 2)
+  refunded_amount Decimal @default(0) @db.Decimal(10, 2)
+  earning_adjustment Decimal @default(0) @db.Decimal(10, 2)
+  currency String @db.VarChar(3)
+  status String @default("PENDING") @db.VarChar(20)
+  available_at DateTime? @db.Timestamp(6)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+  payment payment @relation(fields: [payment_id], references: [payment_id], onDelete: Restrict)
+  booking booking @relation(fields: [booking_id], references: [booking_id], onDelete: Restrict)
+  pet_sitter pet_sitter @relation(fields: [sitter_id], references: [sitter_id], onDelete: Restrict)
+  payout sitter_payout[]
+  @@index([sitter_id, status])
+  @@index([booking_id])
+}
+
+model sitter_payout {
+  payout_id BigInt @id @default(autoincrement())
+  earning_id BigInt
+  sitter_id BigInt
+  amount Decimal @db.Decimal(10, 2)
+  currency String @db.VarChar(3)
+  status String @default("REQUESTED") @db.VarChar(20)
+  bank_reference String? @unique @db.VarChar(150)
+  transfer_date DateTime? @db.Timestamp(6)
+  notes String? @db.VarChar(1000)
+  created_by BigInt
+  confirmed_by BigInt?
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+  earning sitter_earning @relation(fields: [earning_id], references: [earning_id], onDelete: Restrict)
+  pet_sitter pet_sitter @relation(fields: [sitter_id], references: [sitter_id], onDelete: Restrict)
+  @@index([sitter_id, status])
+}
+
+model booking_dispute {
+  dispute_id BigInt @id @default(autoincrement())
+  booking_id BigInt
+  payment_id BigInt
+  owner_id BigInt
+  sitter_id BigInt
+  reason String @db.VarChar(50)
+  description String @db.VarChar(4000)
+  evidence Json?
+  sitter_response String? @db.VarChar(4000)
+  admin_decision String? @db.VarChar(50)
+  resolution_notes String? @db.VarChar(4000)
+  refund_amount Decimal? @db.Decimal(10, 2)
+  status String @default("OPEN") @db.VarChar(20)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+  resolved_at DateTime? @db.Timestamp(6)
+  booking booking @relation(fields: [booking_id], references: [booking_id], onDelete: Restrict)
+  payment payment @relation(fields: [payment_id], references: [payment_id], onDelete: Restrict)
+  pet_owner pet_owner @relation(fields: [owner_id], references: [owner_id], onDelete: Restrict)
+  pet_sitter pet_sitter @relation(fields: [sitter_id], references: [sitter_id], onDelete: Restrict)
+  refunds payment_refund[]
+  @@index([booking_id, status])
+  @@index([sitter_id, status])
+}
+
+model payment_refund {
+  refund_id BigInt @id @default(autoincrement())
+  payment_id BigInt
+  dispute_id BigInt?
+  amount Decimal @db.Decimal(10, 2)
+  currency String @db.VarChar(3)
+  reason String @db.VarChar(1000)
+  status String @default("APPROVED") @db.VarChar(20)
+  method String @default("MANUAL_PAYHERE") @db.VarChar(30)
+  gateway_reference String? @unique @db.VarChar(150)
+  requested_by BigInt
+  confirmed_by BigInt?
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+  completed_at DateTime? @db.Timestamp(6)
+  payment payment @relation(fields: [payment_id], references: [payment_id], onDelete: Restrict)
+  dispute booking_dispute? @relation(fields: [dispute_id], references: [dispute_id], onDelete: Restrict)
+  @@index([payment_id, status])
+}
+
+model finance_audit {
+  audit_id BigInt @id @default(autoincrement())
+  actor_user_id BigInt?
+  action String @db.VarChar(60)
+  entity_type String @db.VarChar(40)
+  entity_id BigInt
+  details Json?
+  created_at DateTime @default(now()) @db.Timestamp(6)
+  @@index([entity_type, entity_id, created_at])
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -232,6 +340,7 @@ model pet {
 }
 
 model pet_owner {
+  disputes booking_dispute[]
   owner_id                   BigInt                       @id @default(autoincrement())
   user_id                    BigInt                       @unique
   emergency_contact          String?                      @db.VarChar(50)
@@ -285,6 +394,9 @@ model owner_identity_verification_document {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model pet_sitter {
+  earnings sitter_earning[]
+  payouts sitter_payout[]
+  disputes booking_dispute[]
   boarding_capacity Int @default(1)
   appointment_capacity Int @default(1)
   booking_drafts booking_draft[]

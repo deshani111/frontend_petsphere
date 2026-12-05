@@ -10,6 +10,7 @@ import { BookingPayments } from "../../../../../components/bookings/booking-paym
 import { bookingDate } from "../../../../../lib/booking-display";
 import { BookingLocation } from "../../../../../components/bookings/booking-location";
 import { BookingBreakdown } from "../../../../../components/bookings/booking-breakdown";
+import { DisputeForm } from "./dispute-form";
 import type { BookingView } from "../../../../../lib/booking-api";
 import styles from "./details.module.css";
 
@@ -64,6 +65,7 @@ export function BookingDetailsView({booking,error="",onRetry,preview=false}:{boo
           <div className={styles.total}><span>Total amount<small>LKR · Sri Lankan Rupees</small></span><strong>{booking.pricing?.totalKnown===false?"Not available":money(booking.total)}</strong></div>
           {checkout?<Link href={"/owner/checkout?bookingId="+encodeURIComponent(bookingId)} className={styles.checkout}>View checkout <ArrowRight size={16}/></Link>:<p className={styles.summaryNote}>{booking.status==="pending"?"Your sitter’s response will appear here once they review your request.":"This total reflects the services saved with your booking."}</p>}
           <BookingPayments booking={booking}/>
+          {!preview && <DisputeForm booking={booking}/>}
         </section>
         <section className={styles.card}><div className={styles.sectionTitle}><span className={styles.icon}><UserRound size={18}/></span><div><h2>Your sitter</h2><p>Keep the conversation going.</p></div></div><div className={styles.sitter}><span className={styles.sitterPhoto}>{sitter?.photo?<Image src={sitter.photo} alt={booking.sitter} fill sizes="44px" unoptimized/>:booking.initials}</span><div><strong>{booking.sitter}</strong><small>{sitter?.title||(hasSitter?"Assigned to this booking":"No sitter assigned yet")}</small></div></div>{hasSitter&&<Link href={messageHref} className={styles.secondary}><MessageCircle size={15}/> Send a message <ArrowRight size={14}/></Link>}<p className={styles.contactNote}>Discuss arrival, care routines, or any changes directly with your sitter.</p></section>
       </aside>

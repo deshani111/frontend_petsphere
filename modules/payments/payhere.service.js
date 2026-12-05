@@ -3,6 +3,7 @@ import {prisma} from '../../lib/prisma';
 import {BookingError,identifier,cents,money} from '../bookings/booking-rules.mjs';
 import {bookingInclude,formatBooking} from '../bookings/booking.service';
 import {checkoutHash,verifySignature,nextPaymentStatus,sandboxEndpoint} from './payhere-rules.mjs';
+import {recordEarning} from '../finance/finance.service';
 export function config(){
  const {PAYHERE_MERCHANT_ID:merchant,PAYHERE_MERCHANT_SECRET:secret,APP_BASE_URL:base,PAYHERE_NOTIFY_BASE_URL:notify}=process.env;
  if(process.env.PAYHERE_SANDBOX!=='true')throw new BookingError('PayHere Sandbox must be enabled: set PAYHERE_SANDBOX=true.',503);
@@ -19,7 +20,7 @@ export async function initiate(ownerId,input){
   const row=await tx.booking.findFirst({where:{booking_id:id,owner_id:ownerId},include:{...bookingInclude,pet_owner:{select:{address:true,city:true,users:{select:{first_name:true,last_name:true,email:true,phone_number:true}}}}}});
   if(!row)throw new BookingError('Booking not found.',404);
   const view=formatBooking(row),paid=cents(view.paymentSummary.paid);
-  if(!['confirmed','in_progress'].includes(row.status)||!view.pricing.totalKnown||cents(row.total_amount)<=paid||row.payment.some(p=>p.status==='refunded'))throw new BookingError('This booking is not eligible for payment.',409);
+  if(!['confirmed','in_progress'].includes(row.status)||!view.pricing.totalKnown||cents(row.total_amount)<=paid||row.payment.some(p=>['refunded','chargeback'].includes(p.status)))throw new BookingError('This booking is not eligible for payment.',409);
   const user=row.pet_owner.users,customer={first_name:input.first_name??user.first_name,last_name:input.last_name??user.last_name,email:user.email,phone:input.phone??user.phone_number,address:input.address??row.pet_owner.address,city:input.city??row.pet_owner.city,country:input.country};
   for(const [key,value] of Object.entries(customer))if(typeof value!=='string'||!value.trim()||value.length>255)throw new BookingError('Please provide valid billing '+key.replace('_',' ')+'.');
   if(!/^\+?[\d ()-]{7,25}$/.test(customer.phone)||!/^\S+@\S+\.\S+$/.test(customer.email))throw new BookingError('Provide valid billing contact details.');
@@ -51,6 +52,20 @@ export async function notify(fields){
    if(paid+cents(payment.amount)>cents(booking.total_amount))throw new BookingError('Payment exceeds outstanding balance.',409);
    await tx.notification.create({data:{user_id:booking.pet_owner.users.user_id,type:'payment',message:'Sandbox payment confirmed for booking #'+booking.booking_id,link:'/owner/payments'}});
   }
-  await tx.payment.update({where:{payment_id:payment.payment_id},data:{status,gateway_status:fields.status_code,gateway_payment_id:fields.payment_id,transaction_ref:fields.payment_id,payment_method:fields.method?.slice(0,50)||null,...(status==='completed'&&payment.status!=='completed'?{verified_at:new Date(),invoice_number:'INV-PH-'+payment.payment_id,payment_date:new Date()}:{})}});
+  const updated=await tx.payment.update({where:{payment_id:payment.payment_id},data:{status,gateway_status:fields.status_code,gateway_payment_id:fields.payment_id,transaction_ref:fields.payment_id,payment_method:fields.method?.slice(0,50)||null,...(status==='completed'&&payment.status!=='completed'?{verified_at:new Date(),invoice_number:'INV-PH-'+payment.payment_id,payment_date:new Date()}:{})}});
+  await tx.finance_audit.create({data:{action:'PAYHERE_CALLBACK',entity_type:'payment',entity_id:payment.payment_id,details:{status,code:fields.status_code}}});
+  if(status==='completed'&&payment.status!=='completed'){
+   const booking=await tx.booking.findUnique({where:{booking_id:payment.booking_id}});
+   await recordEarning(tx,updated,booking);
+  }
+  if(status==='chargeback'&&payment.status!=='chargeback'){
+   const earning=await tx.sitter_earning.findUnique({where:{payment_id:payment.payment_id}});
+   if(earning){
+    await tx.sitter_earning.update({where:{earning_id:earning.earning_id},data:{earning_adjustment:earning.sitter_amount,status:earning.status==='PAID'?'PAID':'REVERSED'}});
+    await tx.finance_audit.create({data:{action:'PAYMENT_CHARGEBACK',entity_type:'sitter_earning',entity_id:earning.earning_id,details:{paymentId:String(payment.payment_id)}}});
+   }
+   const admins=await tx.admin.findMany({select:{user_id:true}});
+   if(admins.length)await tx.notification.createMany({data:admins.map(row=>({user_id:row.user_id,type:'chargeback',message:'PayHere chargeback reported for booking #'+payment.booking_id,link:'/admin/finance'}))});
+  }
  },{timeout:20000});
 }

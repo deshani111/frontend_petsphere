@@ -9,7 +9,7 @@ export const bookingInclude = {
   pet:true, service_type:true,
   pet_sitter:{select:{sitter_id:true,profile_image:true,professional_title:true,address:true,service_area:true,users:{select:{first_name:true,last_name:true}}}},
   pet_owner:{select:{users:{select:{user_id:true,first_name:true,last_name:true,phone_number:true}}}},
-  payment:{select:{payment_id:true,amount:true,status:true,payment_method:true,transaction_ref:true,invoice_number:true,payment_date:true,gateway_order_id:true},orderBy:[{payment_date:"desc"},{payment_id:"desc"}]},
+  payment:{select:{payment_id:true,amount:true,status:true,payment_method:true,transaction_ref:true,invoice_number:true,payment_date:true,gateway_order_id:true,refunds:{where:{status:'COMPLETED'},select:{amount:true}}},orderBy:[{payment_date:"desc"},{payment_id:"desc"}]},
   status_history:{orderBy:[{created_at:"asc"},{history_id:"asc"}]},
   booking_services:{orderBy:{booking_service_id:"asc"}},
   booking_pets:{include:{pet:true},orderBy:{pet_id:"asc"}},
@@ -21,7 +21,7 @@ export function formatBooking(row) {
   const services = row.booking_services?.map((line)=>({id:String(line.service_type_id),name:line.service_name,price:line.unit_price.toString(),unit:line.pricing_unit,basis:line.pricing_basis,quantity:line.quantity,petMultiplier:line.pet_multiplier,total:line.line_total.toString(),startsAt:line.starts_at,endsAt:line.ends_at})) ?? [];
   const payments=(row.payment??[]).map(p=>({id:String(p.payment_id),amount:p.amount.toString(),status:p.status,method:p.payment_method,reference:p.transaction_ref,invoiceNumber:p.invoice_number,date:p.payment_date}));
   const paid=payments.filter(p=>["paid","completed"].includes(p.status)).reduce((sum,p)=>sum+cents(p.amount),0);
-  const refunded=payments.filter(p=>p.status==="refunded").reduce((sum,p)=>sum+cents(p.amount),0);
+  const refunded=(row.payment??[]).reduce((sum,p)=>sum+(p.refunds?.length?p.refunds.reduce((n,r)=>n+cents(r.amount),0):['refunded','chargeback'].includes(p.status)?cents(p.amount):0),0);
   const totalKnown=row.total_amount!==null&&row.total_amount!==undefined;
   const total=totalKnown?cents(row.total_amount):null;
   const subtotal=services.length?services.reduce((sum,line)=>sum+cents(line.total),0):null;
@@ -29,7 +29,7 @@ export function formatBooking(row) {
   const history=(row.status_history??[]).map(h=>({id:String(h.history_id),status:h.status,reason:h.reason,at:h.created_at}));
   return serial({
     pricing:{totalKnown,subtotal:subtotal===null?null:money(subtotal),matchesLines:subtotal===null||total===null?null:subtotal===total},
-    payments,paymentSummary:{status,paid:money(paid),refunded:money(refunded),outstanding:total===null?null:money(Math.max(0,total-paid)),canCheckout:total!==null&&total>paid&&["confirmed","in_progress"].includes(row.status)&&status!=="refunded"&&!row.payment.some(p=>["processing","refunded"].includes(p.status)||(p.status==="pending"&&!p.gateway_order_id))},
+    payments,paymentSummary:{status,paid:money(paid),refunded:money(refunded),outstanding:total===null?null:money(Math.max(0,total-paid)),canCheckout:total!==null&&total>paid&&["confirmed","in_progress"].includes(row.status)&&status!=="refunded"&&!row.payment.some(p=>["processing","refunded","chargeback"].includes(p.status)||(p.status==="pending"&&!p.gateway_order_id))},
     history,cancellationReason:row.status==="cancelled"?[...history].reverse().find(h=>h.status==="cancelled")?.reason??null:null,
     id:String(row.booking_id),status:row.status,startDate:row.start_date,endDate:row.end_date,
     amount:Number(row.total_amount??0),total:row.total_amount?.toString()??"0",notes:row.notes??"",
@@ -186,7 +186,7 @@ export async function updateSitterBookingStatus(sitterId,id,nextStatus,reason=""
       await validateAvailability(tx,sitter,lines,row.booking_pets.length||1,bookingId);
     }
     const decided=["confirmed","rejected"].includes(nextStatus);
-    const updated=await tx.booking.updateMany({where:{booking_id:bookingId,sitter_id:sitterId,status:row.status},data:{status:nextStatus,...(decided?{decided_at:new Date(),rejection_reason:nextStatus==="rejected"?reason.trim()||null:null}:{})}});
+    const updated=await tx.booking.updateMany({where:{booking_id:bookingId,sitter_id:sitterId,status:row.status},data:{status:nextStatus,...(nextStatus==="completed"?{completed_at:new Date()}:{}),...(decided?{decided_at:new Date(),rejection_reason:nextStatus==="rejected"?reason.trim()||null:null}:{})}});
     if(!updated.count)throw new BookingError("This booking has already changed.",409);
     await tx.booking_status_history.create({data:{booking_id:bookingId,status:nextStatus,reason:["rejected","cancelled"].includes(nextStatus)?reason.trim()||null:null}});
     await tx.notification.create({data:{user_id:row.pet_owner.users.user_id,type:"booking_status",message:"Your booking #"+bookingId+" was "+nextStatus+".",link:"/owner/bookings/"+bookingId}});

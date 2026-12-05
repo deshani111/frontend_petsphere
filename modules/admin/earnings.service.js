@@ -103,9 +103,7 @@ function getInitials(name) {
     .toUpperCase();
 }
 
-function getPlatformFee(amount) {
-  return Number((Number(amount || 0) * 0.15).toFixed(2));
-}
+function getPlatformFee(payment) { return Number(payment.earnings?.commission_amount || 0); }
 
 function mapPaymentStatus(status) {
   if (status === "completed") {
@@ -123,6 +121,7 @@ function mapPaymentStatus(status) {
   if (status === "refunded") {
     return { key: "refunded", label: "Refunded" };
   }
+  if (status === "chargeback") return { key: "chargeback", label: "Chargeback" };
 
   return {
     key: String(status || "unknown").toLowerCase(),
@@ -137,8 +136,8 @@ function mapTransaction(payment) {
   const ownerName = formatPerson(owner);
   const sitterName = formatPerson(sitter);
   const amount = Number(payment.amount || 0);
-  const platformFee = getPlatformFee(amount);
-  const netAmount = Number((amount - platformFee).toFixed(2));
+  const platformFee = getPlatformFee(payment);
+  const netAmount = Number(payment.earnings?.sitter_amount || 0) - Number(payment.earnings?.earning_adjustment || 0);
   const status = mapPaymentStatus(payment.status);
 
   return {
@@ -170,12 +169,12 @@ function aggregate(payments) {
   return payments.reduce(
     (totals, payment) => {
       const amount = Number(payment.amount || 0);
-      const platformFee = getPlatformFee(amount);
+      const platformFee = getPlatformFee(payment);
       totals.totalVolume += amount;
       totals.platformFees += platformFee;
 
       if (payment.status === "completed") {
-        totals.successfulPayouts += amount - platformFee;
+        totals.successfulPayouts += payment.earnings?.payout?.filter(payout => payout.status === 'COMPLETED').reduce((sum, payout) => sum + Number(payout.amount), 0) || 0;
         totals.successfulCount += 1;
       }
 
@@ -220,6 +219,7 @@ async function loadPaymentsForRange(start, end) {
       payment_date: "desc",
     },
     include: {
+      earnings: { include: { payout: true } },
       booking: {
         include: {
           service_type: {

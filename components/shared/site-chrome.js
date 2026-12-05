@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 function getNavLinks() {
@@ -35,12 +35,21 @@ function isActive(pathname, href) {
 
 export function SiteHeader({ isAuthenticated, hideNavigation = false }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
 
   const navLinks = getNavLinks();
 
   const visibleNavLinks = navLinks;
+
+  async function handleLogout(event) {
+    event.preventDefault();
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    if (!response.ok) return;
+    router.replace("/login");
+    router.refresh();
+  }
 
   return (
     <header
@@ -112,7 +121,7 @@ export function SiteHeader({ isAuthenticated, hideNavigation = false }) {
 
       <div className="header-actions">
         {isAuthenticated ? (
-          <form action="/api/auth/logout" method="post">
+          <form onSubmit={handleLogout}>
             <button className="login-link logout-button" type="submit">
               Logout
             </button>
