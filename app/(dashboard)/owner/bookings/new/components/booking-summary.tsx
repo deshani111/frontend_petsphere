@@ -3,6 +3,8 @@
 import { CalendarDays, Heart, Home } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { BookingStepLink, useBooking } from "./booking-context";
+import { bookingDate, bookingTime } from "../../../../../../lib/booking-display";
+import { serviceDateMode } from "../../../../../../modules/bookings/booking-rules.mjs";
 
 export const currency = (value: string) =>
   "Rs. " +
@@ -49,8 +51,7 @@ export default function BookingSummary() {
             <div key={service.id} className="mt-1">
               <b className="text-[13px]">{service.name}</b>
               <p className="text-[10px] text-[#74696a]">
-                {service.price ? currency(service.price) : "Unavailable"} /{" "}
-                {service.unit} ·{" "}
+                {service.price ? currency(service.price) : "Unavailable"} / {service.unit} ·{" "}
                 {service.basis === "pet" ? "per pet" : "per booking"}
               </p>
             </div>
@@ -81,13 +82,24 @@ export default function BookingSummary() {
           <CalendarDays size={19} aria-hidden="true" />
         </span>
         <div>
-          <small className="text-[9px] text-[#887d7e]">DATES</small>
-          <b className="block text-[13px]">
-            {draft.startDate ?? "Select dates"}
-            {draft.endDate && draft.endDate !== draft.startDate
-              ? ` – ${draft.endDate}`
-              : ""}
-          </b>
+          <small className="text-[9px] text-[#887d7e]">SCHEDULE</small>
+          {selectedServices.map((service) => {
+            const range = serviceDateMode(service.name, service.unit) === "range";
+            const schedule = draft.schedules[service.id];
+            const selectedDate = range
+              ? draft.startDate && draft.endDate
+                ? `${bookingDate(draft.startDate)} – ${bookingDate(draft.endDate)}`
+                : "Select start and end dates"
+              : schedule?.date
+                ? bookingDate(schedule.date)
+                : "Select one session date";
+            return (
+              <p key={service.id} className="mt-1 text-[11px]">
+                <b>{service.name}:</b> {selectedDate}
+              </p>
+            );
+          })}
+          {!selectedServices.length && <p className="text-xs">Choose a service first</p>}
         </div>
       </div>
 
@@ -99,23 +111,21 @@ export default function BookingSummary() {
           <div key={line.serviceId} className="mb-3">
             <p className="flex justify-between gap-2">
               <span>
-                {line.name} ({line.quantity} {line.unit}
-                {line.quantity !== 1 ? "s" : ""}
+                {line.name} · {line.unit === "day"
+                  ? `${line.quantity} billable ${line.quantity === 1 ? "day" : "days"}`
+                  : "one session"}
                 {line.basis === "pet"
                   ? ` × ${line.petMultiplier} pets`
                   : ""}
-                )
               </span>
               <b className="shrink-0 whitespace-nowrap">
                 {currency(line.total)}
               </b>
             </p>
             <p className="mt-1 text-[10px]">
-              {new Date(line.startsAt).toLocaleString("en-LK", {
-                timeZone: "Asia/Colombo",
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
+              {line.unit === "day"
+                ? `Daily rate: ${currency(line.price)} · ${bookingDate(line.startsAt)} – ${bookingDate(line.endsAt)}`
+                : `Session rate: ${currency(line.price)} · ${bookingTime(line.startsAt)}`}
             </p>
           </div>
         ))}

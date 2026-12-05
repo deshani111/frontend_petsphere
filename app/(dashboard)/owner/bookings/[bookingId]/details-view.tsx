@@ -46,8 +46,10 @@ export function BookingDetailsView({booking,error="",onRetry,preview=false}:{boo
     <div className={styles.columns}>
       <div className={styles.main}>
         <section className={styles.card}>
-          <div className={styles.sectionTitle}><span className={styles.icon}><CalendarDays size={18}/></span><div><h2>Your care at a glance</h2><p>A little planning for a happy stay.</p></div></div>
-          <div className={styles.dates}><div><span>FROM</span><strong>{bookingDate(booking.startDate)}</strong>{hasStay&&booking.dropOff&&<small>Drop-off · {booking.dropOff}</small>}</div><ArrowRight size={19}/><div><span>UNTIL</span><strong>{bookingDate(booking.endDate)}</strong>{hasStay&&booking.pickUp&&<small>Pick-up · {booking.pickUp}</small>}</div></div>
+          <div className={styles.sectionTitle}><span className={styles.icon}><CalendarDays size={18}/></span><div><h2>Your care at a glance</h2><p>{hasStay?"Dates and times for your sitting or boarding stay.":"Your selected session dates."}</p></div></div>
+          {hasStay
+            ? <div className={styles.dates}><div><span>START DATE</span><strong>{bookingDate(booking.startDate)}</strong>{booking.dropOff&&<small>Drop-off · {booking.dropOff}</small>}</div><ArrowRight size={19}/><div><span>END DATE</span><strong>{bookingDate(booking.endDate)}</strong>{booking.pickUp&&<small>Pick-up · {booking.pickUp}</small>}</div></div>
+            : <div className={styles.dates}><div><span>SESSION DATES</span><strong>{booking.startDate===booking.endDate?bookingDate(booking.startDate):`${bookingDate(booking.startDate)} – ${bookingDate(booking.endDate)}`}</strong></div></div>}
           <div className={styles.petList}>{booking.pets.map(pet=><div className={styles.pet} key={pet.id}><PetPhoto photo={pet.photo} name={pet.name}/><div><strong>{pet.name}</strong><small>{[pet.breed,pet.species].filter(Boolean).join(" · ")||"Your companion"}</small>{(pet.age!=null||pet.weight)&&<small>{[pet.age!=null?`${pet.age} ${pet.age===1?"year":"years"}`:null,pet.weight?`${pet.weight} kg`:null].filter(Boolean).join(" · ")}</small>}</div></div>)}</div>
         </section>
         <div className={styles.breakdown}><BookingBreakdown booking={booking}/></div>

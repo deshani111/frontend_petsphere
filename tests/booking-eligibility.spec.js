@@ -21,3 +21,19 @@ test('booking cards enforce service and species eligibility without changing the
  await expect(page.getByRole('button',{name:/Cooper/})).toHaveAttribute('aria-pressed','true');
  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('booking allows pets when the sitter has not configured preferences and warns that confirmation is required',async({page})=>{
+ const id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+ let data={serviceIds:['1'],petIds:[],startDate:null,endDate:null,dropOff:'09:00',pickUp:'17:00',notes:{},petNotes:{},schedules:{}};
+ await page.route('**/api/bookings/drafts/'+id,route=>{if(route.request().method()==='PATCH'){data=route.request().postDataJSON().data;return route.fulfill({json:{version:1,data}});}return route.fulfill({json:{id,data,version:0,sitterId:'1'}});});
+ await page.route('**/api/bookings/options?*',route=>route.fulfill({json:{sitter:{id:'1',name:'Test Sitter'},services:[{id:'1',name:'Boarding',description:'Care service',price:'4000.00',unit:'night',basis:'booking',duration:60,bookable:true,reason:''}],petPolicy:null,availability:{weekly:[],blocked:[]}}}));
+ await page.route('**/api/pets',route=>route.fulfill({json:[{pet_id:'1',pet_name:'Luna',species:'Cat',breed:'Husky',age:2,weight_kg:'4',photo:null}]}));
+ await page.route('**/api/bookings/quote',route=>route.fulfill({status:400,json:{message:'Complete dates to see the total.'}}));
+ await page.goto('/design-preview/booking-form/pet?draftId='+id);
+ await expect(page.getByRole('status').getByText(/booking request will be sent for the sitter to review and confirm/i)).toBeVisible();
+ const luna=page.getByRole('button',{name:/Luna/});
+ await expect(luna).toBeEnabled();
+ await luna.click();
+ await expect(luna).toHaveAttribute('aria-pressed','true');
+ await expect.poll(()=>data.petIds).toContain('1');
+});

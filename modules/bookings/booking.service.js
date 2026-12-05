@@ -1,6 +1,6 @@
 import {readPetPolicy,evaluatePet} from "../../lib/booking-eligibility";
 import { prisma } from "../../lib/prisma";
-import { BookingError, calculateLines, cents, money, clock, exceedsCapacity, identifier, instant, sanitizeDraft, unitOf, uuid } from "./booking-rules.mjs";
+import { BookingError, calculateLines, cents, money, clock, exceedsCapacity, identifier, instant, pricingBasisForService, pricingUnitForService, sanitizeDraft, serviceDateMode, uuid } from "./booking-rules.mjs";
 
 export const BOOKING_STATUSES = ["pending","confirmed","in_progress","completed","cancelled","rejected"];
 export const BOOKING_TRANSITIONS = { pending:["confirmed","rejected","cancelled"],confirmed:["in_progress","cancelled"],in_progress:["completed"],completed:[],rejected:[],cancelled:[] };
@@ -15,6 +15,7 @@ export const bookingInclude = {
   booking_pets:{include:{pet:true},orderBy:{pet_id:"asc"}},
 };
 const serial = (value) => JSON.parse(JSON.stringify(value,(_,v)=>typeof v==="bigint"?String(v):v));
+const calendarDate = (value) => new Date(+new Date(value)+330*60000).toISOString().slice(0,10);
 export function formatBooking(row) {
   const pets = row.booking_pets?.length ? row.booking_pets.map((item)=>({id:String(item.pet_id),name:item.pet.pet_name,species:item.pet.species,breed:item.pet.breed,photo:item.pet.photo,age:item.pet.age,weight:item.pet.weight_kg?.toString()??null,instructions:item.instructions})) :
     [{id:String(row.pet_id),name:row.pet.pet_name,species:row.pet.species,breed:row.pet.breed,photo:row.pet.photo,age:row.pet.age,weight:row.pet.weight_kg?.toString()??null,instructions:null}];
@@ -45,13 +46,18 @@ export async function sitterOfferings(sitterId, tx=prisma) {
   if(!sitter || sitter.users.role!=="pet_sitter" || !sitter.is_verified || !sitter.is_available) throw new BookingError("This sitter is not available for bookings.",409);
   return sitter;
 }
+function sitterPetPolicy(sitter) {
+  const policy=readPetPolicy(sitter.pet_preferences);
+  if(sitter.pet_preferences!=null&&String(sitter.pet_preferences).trim()&&!policy)throw new BookingError("This sitter's pet preferences need to be updated before booking.",409);
+  return policy;
+}
 export async function options(sitterId) {
   const sitter=await sitterOfferings(sitterId);
   const catalog=await prisma.service_type.findMany({orderBy:{service_type_id:"asc"}});
   const [weekly,blocked]=await Promise.all([prisma.sitter_availability.findMany({where:{sitter_id:sitter.sitter_id}}),prisma.sitter_unavailable_date.findMany({where:{sitter_id:sitter.sitter_id,unavailable_date:{gte:new Date(new Date().toISOString().slice(0,10))}}})]);
-  return {sitter:{id:String(sitter.sitter_id),name:sitter.users.first_name+" "+sitter.users.last_name},petPolicy:readPetPolicy(sitter.pet_preferences),availability:{weekly:weekly.map(r=>({weekday:r.weekday,start_time:r.start_time,end_time:r.end_time,is_available:r.is_available})),blocked:blocked.map(d=>d.unavailable_date.toISOString().slice(0,10))},services:catalog.map(service=>{
-    const row=sitter.pet_sitter_service.find(r=>r.service_type_id===service.service_type_id),bookable=!!row&&!!unitOf(row.pricing_unit)&&["booking","pet"].includes(row.pricing_basis);
-    return {id:String(service.service_type_id),name:service.name,description:service.description??"",price:row?.price.toString()??null,unit:row?unitOf(row.pricing_unit):null,basis:row?.pricing_basis??"booking",duration:row?.duration_minutes??60,bookable,reason:!row?"This sitter doesn't provide this service.":!bookable?"This service is not configured for booking.":""};
+  return {sitter:{id:String(sitter.sitter_id),name:sitter.users.first_name+" "+sitter.users.last_name},petPolicy:sitterPetPolicy(sitter),availability:{weekly:weekly.map(r=>({weekday:r.weekday,start_time:r.start_time,end_time:r.end_time,is_available:r.is_available})),blocked:blocked.map(d=>d.unavailable_date.toISOString().slice(0,10))},services:catalog.map(service=>{
+    const row=sitter.pet_sitter_service.find(r=>r.service_type_id===service.service_type_id),unit=row?pricingUnitForService(service.name,row.pricing_unit):null,basis=row?pricingBasisForService(service.name,row.pricing_basis):"booking",bookable=!!row&&!!unit&&["booking","pet"].includes(basis);
+    return {id:String(service.service_type_id),name:service.name,description:service.description??"",price:row?.price.toString()??null,unit,basis,duration:row?.duration_minutes??60,bookable,reason:!row?"This sitter doesn't provide this service.":!bookable?"This service is not configured for booking.":""};
   }),boardingCapacity:sitter.boarding_capacity,appointmentCapacity:sitter.appointment_capacity};
 }
 export async function getDraft(ownerId,id,tx=prisma) {
@@ -124,11 +130,12 @@ async function validateAvailability(tx,sitter,lines,petCount,exclude=null) {
 export async function quote(ownerId,draftId,input,tx=prisma,availability=true) {
   const row=await getDraft(ownerId,draftId,tx),draft=sanitizeDraft(input??row.data);
   const sitter=await sitterOfferings(String(row.sitter_id),tx);
+  const petPolicy=sitterPetPolicy(sitter);
   const pets=await tx.pet.findMany({where:{owner_id:ownerId,pet_id:{in:draft.petIds.map(identifier)}},select:{pet_id:true,pet_name:true,species:true,breed:true,age:true,weight_kg:true}});
   if(pets.length!==draft.petIds.length)throw new BookingError("One of the selected pets does not belong to your account.",403);
-  const unavailable=draft.serviceIds.filter(id=>!sitter.pet_sitter_service.some(s=>String(s.service_type_id)===id&&unitOf(s.pricing_unit)&&["booking","pet"].includes(s.pricing_basis)));
+  const unavailable=draft.serviceIds.filter(id=>!sitter.pet_sitter_service.some(s=>String(s.service_type_id)===id&&pricingUnitForService(s.service_type.name,s.pricing_unit)&&["booking","pet"].includes(pricingBasisForService(s.service_type.name,s.pricing_basis))));
   if(unavailable.length){const error=new BookingError("A selected service is not offered by this sitter.",409);error.fields={services:unavailable.map(serviceId=>({serviceId,reasonCode:"SERVICE_UNAVAILABLE"}))};throw error;}
-  const failures=pets.map(p=>({petId:String(p.pet_id),...evaluatePet(p,readPetPolicy(sitter.pet_preferences))})).filter(p=>!p.eligible);
+  const failures=pets.map(p=>({petId:String(p.pet_id),...evaluatePet(p,petPolicy)})).filter(p=>!p.eligible);
   if(failures.length){const error=new BookingError(failures.map(p=>p.reasonMessage).join(" "),409);error.fields={pets:failures};throw error;}
   const result=calculateLines(draft,sitter.pet_sitter_service);
   if(availability)await validateAvailability(tx,sitter,result.lines,draft.petIds.length);
@@ -143,9 +150,10 @@ export async function createOwnerBooking(ownerId,input) {
     await tx.$queryRaw`SELECT sitter_id FROM pet_sitter WHERE sitter_id = ${row.sitter_id} FOR UPDATE`;
     const {draft,lines,total}=await quote(ownerId,draftId,row.data,tx);
     const sitter=await tx.pet_sitter.findUnique({where:{sitter_id:row.sitter_id},select:{user_id:true}});
+    const dates=lines.flatMap(line=>[calendarDate(line.startsAt),calendarDate(line.endsAt)]).sort();
     const booking=await tx.booking.create({data:{
       owner_id:ownerId,sitter_id:row.sitter_id,request_key:draftId,pet_id:identifier(draft.petIds[0]),service_type_id:identifier(draft.serviceIds[0]),
-      start_date:new Date(draft.startDate+"T00:00:00Z"),end_date:new Date((draft.endDate??draft.startDate)+"T00:00:00Z"),drop_off:draft.dropOff,pick_up:draft.pickUp,
+      start_date:new Date(dates[0]+"T00:00:00Z"),end_date:new Date(dates[dates.length-1]+"T00:00:00Z"),drop_off:draft.dropOff,pick_up:draft.pickUp,
       notes:JSON.stringify(draft.notes),status:"pending",total_amount:total,
       booking_pets:{create:draft.petIds.map(id=>({pet_id:identifier(id),instructions:draft.petNotes[id]??{}}))},
       booking_services:{create:lines.map(l=>({service_type_id:identifier(l.serviceId),service_name:l.name,unit_price:l.price,pricing_unit:l.unit,pricing_basis:l.basis,quantity:l.quantity,pet_multiplier:l.petMultiplier,line_total:l.total,starts_at:new Date(l.startsAt),ends_at:new Date(l.endsAt)}))},
@@ -179,8 +187,12 @@ export async function updateSitterBookingStatus(sitterId,id,nextStatus,reason=""
     if(nextStatus==="confirmed") {
       const sitter=await sitterOfferings(String(sitterId),tx);
       if(row.booking_services.some(line=>!sitter.pet_sitter_service.some(offering=>offering.service_type_id===line.service_type_id)))throw new BookingError("A requested service is no longer offered. Resolve the request with the owner before accepting.",409);
+      const requestedPets=row.booking_pets?.length?row.booking_pets.map(item=>item.pet):row.pet?[row.pet]:[];
+      const petPolicy=sitterPetPolicy(sitter);
+      const ineligiblePets=requestedPets.map(pet=>evaluatePet(pet,petPolicy)).filter(result=>!result.eligible);
+      if(ineligiblePets.length)throw new BookingError(ineligiblePets.map(result=>result.reasonMessage).join(" "),409);
       const lines=row.booking_services.map(l=>({startsAt:l.starts_at.toISOString(),endsAt:l.ends_at.toISOString(),overnight:["night","day"].includes(l.pricing_unit)}));
-      if(!lines.length&&row.start_date)lines.push({startsAt:instant(row.start_date.toISOString().slice(0,10),row.drop_off??"09:00").toISOString(),endsAt:instant((row.end_date??row.start_date).toISOString().slice(0,10),row.pick_up??"17:00").toISOString(),overnight:row.service_type?.name==="Boarding"});
+      if(!lines.length&&row.start_date)lines.push({startsAt:instant(row.start_date.toISOString().slice(0,10),row.drop_off??"09:00").toISOString(),endsAt:instant((row.end_date??row.start_date).toISOString().slice(0,10),row.pick_up??"17:00").toISOString(),overnight:serviceDateMode(row.service_type?.name,null)==="range"});
       if(!lines.length||lines.some(l=>new Date(l.startsAt)<=new Date()))throw new BookingError("This request's start time has passed.",409);
       await validateAvailability(tx,sitter,lines,row.booking_pets.length||1,bookingId);
     }

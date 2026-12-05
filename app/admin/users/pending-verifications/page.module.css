@@ -94,6 +94,27 @@
   margin-bottom: 16px;
 }
 
+.feedbackError,
+.feedbackSuccess {
+  margin: 0 0 14px;
+  border: 1px solid;
+  border-radius: 9px;
+  padding: 11px 14px;
+  font-size: 14px;
+}
+
+.feedbackError {
+  border-color: #f0c9c7;
+  background: #fff2f1;
+  color: #983b3c;
+}
+
+.feedbackSuccess {
+  border-color: #cce5d8;
+  background: #eff8f2;
+  color: #246746;
+}
+
 .statCard,
 .toolbar,
 .tableCard {
@@ -267,29 +288,34 @@
 
 .tableCard table {
   width: 100%;
-  min-width: 1000px;
+  min-width: 1120px;
   table-layout: fixed;
   border-collapse: collapse;
 }
 
 .tableCard th:nth-child(1),
 .tableCard td:nth-child(1) {
-  width: 40%;
+  width: 29%;
 }
 
 .tableCard th:nth-child(2),
 .tableCard td:nth-child(2) {
-  width: 20%;
+  width: 16%;
 }
 
 .tableCard th:nth-child(3),
 .tableCard td:nth-child(3) {
-  width: 16%;
+  width: 13%;
 }
 
 .tableCard th:nth-child(4),
 .tableCard td:nth-child(4) {
-  width: 24%;
+  width: 16%;
+}
+
+.tableCard th:nth-child(5),
+.tableCard td:nth-child(5) {
+  width: 26%;
 }
 
 .tableCard th {
@@ -517,7 +543,9 @@
 }
 
 .modal {
-  width: min(440px, 100%);
+  width: min(920px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
   border: 1px solid #f0e2e0;
   border-radius: 16px;
   background: #fff;
@@ -540,6 +568,84 @@
   color: var(--ink);
 }
 
+.modalHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.modalHeading h2 {
+  margin-top: 0;
+}
+
+.modalHeading p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.closeModal {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.closeModal:hover {
+  background: #fbf7f6;
+  color: var(--ink);
+}
+
+.documentGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.documentCard {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbf8f7;
+}
+
+.documentCard figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.documentCard figcaption strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.documentCard figcaption span {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+}
+
+.documentCard img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 320px;
+  object-fit: contain;
+  background: #eee8e6;
+}
+
 .modal p {
   margin: 0;
   color: var(--muted);
@@ -558,6 +664,7 @@
 .modalActions {
   display: flex;
   justify-content: flex-end;
+  gap: 10px;
   margin-top: 20px;
 }
 
@@ -575,6 +682,28 @@
 
 .modalActions button:hover {
   background: var(--burgundy-dark);
+}
+
+.modalActions button:disabled,
+.approve:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.modalActions .cancelButton {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+
+.modalActions .cancelButton:hover {
+  background: #fbf7f6;
+}
+
+.modalActions .confirmApprove {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .visuallyHidden {
@@ -804,6 +933,10 @@
 
   .modal {
     padding: 22px;
+  }
+
+  .documentGrid {
+    grid-template-columns: 1fr;
   }
 }
 
