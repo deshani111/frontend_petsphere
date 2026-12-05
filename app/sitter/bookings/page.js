@@ -66,6 +66,16 @@ function BookingCard({ booking, onUpdate, busy }) {
       <div><span className={styles.detailIcon}><CalendarDays size={15} /></span><small>Date</small><strong>{date}</strong></div>
       {booking.startTime && <div><span className={styles.detailIcon}><Clock3 size={15} /></span><small>Time</small><strong>{booking.startTime}</strong></div>}
     </div>
+    <div className="mt-3 grid gap-2">
+      {booking.services?.map((line) => {
+        const unit = line.unit === "day" ? "day" : line.unit;
+        const pricingType = line.unit === "day" ? "Per day" : line.unit === "session" ? "Per session" : `Per ${unit}`;
+        const rate = Number(line.price).toLocaleString("en-LK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return <p key={line.id} className="rounded-lg bg-[#fff8f7] px-3 py-2 text-xs text-[#665758]">
+          <strong>{pricingType}:</strong> Rs. {rate} / {unit} · {line.quantity} {unit}{line.quantity === 1 ? "" : "s"} · Total Rs. {Number(line.total).toLocaleString("en-LK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </p>;
+      })}
+    </div>
     <div className={styles.cardFooter}>
       <BookingActions booking={booking} onUpdate={onUpdate} busy={busy} />
       <Link href={`/sitter/bookings/${booking.id}`} className={styles.detailsLink}>View details <span aria-hidden="true">→</span></Link>

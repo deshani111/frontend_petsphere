@@ -37,7 +37,7 @@ export default async function OwnerBookingsPage() {
                   end_date: true,
                   total_amount: true,
                   booking_pets: { select: { pet: { select: { pet_name: true } } } },
-                  booking_services: { select: { service_name: true } },
+                  booking_services: { select: { service_name: true, pricing_unit: true, unit_price: true, quantity: true } },
                   pet: { select: { pet_name: true } },
                   service_type: { select: { name: true } },
                   pet_sitter: {
@@ -66,6 +66,12 @@ export default async function OwnerBookingsPage() {
     service: booking.booking_services.length
       ? booking.booking_services.map((item) => item.service_name).join(", ")
       : booking.service_type?.name || "Pet care",
+    servicePricing: booking.booking_services.map((line) => {
+      const unit = line.pricing_unit === "night" ? "night" : line.pricing_unit;
+      const quantity = `${line.quantity} ${unit}${line.quantity === 1 ? "" : "s"}`;
+      const rate = `Rs. ${Number(line.unit_price).toLocaleString("en-LK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / ${unit}`;
+      return `${quantity} · ${rate}`;
+    }),
     dates: `${formatDate(booking.start_date)}${booking.end_date ? ` – ${formatDate(booking.end_date)}` : ""}`,
     status: booking.status,
     amount: booking.total_amount

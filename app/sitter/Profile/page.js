@@ -23,6 +23,7 @@ import {
 import styles from "./profile.module.css";
 import { ModalDialog } from "../../../components/shared/modal-dialog";
 import { SkeletonPage } from "../../../components/shared/skeleton";
+import { PetAcceptanceSettings } from "../../../components/bookings/pet-acceptance-settings";
 
 const fallbackProfile = {
   fullName: "Your profile",
@@ -558,6 +559,7 @@ export default function SitterProfilePage() {
             </div>
           </div>
         </div>
+        <PetAcceptanceSettings />
       </div>
 
       {/* Modal Dialog for Document Inspection */}
